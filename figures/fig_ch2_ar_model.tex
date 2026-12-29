@@ -1,0 +1,14 @@
+% fig_ch2_ar_model.tex —— 参数谱估计：白噪声激励因果 LTI 系统模型
+\begin{tikzpicture}[
+  font=\small,
+  blk/.style={draw=black!85, minimum width=2.2cm, minimum height=0.95cm, align=center, fill=notebg, line width=0.8pt},
+  arr/.style={->, >=Stealth, line width=0.8pt}
+]
+  \node[anchor=east] (in) at (0, 0) {$u(n) \sim (0, \sigma^2)$（白噪声）};
+  \node[blk] (sys) at (2.8, 0) {$H(z)$\\[-2pt]\scriptsize 因果 LTI 系统};
+  \node[anchor=west] (out) at (5.6, 0) {$x(n)$（平稳观测信号）};
+
+  \draw[arr] (in.east) -- (sys.west);
+  \draw[arr] (sys.east) -- (out.west);
+  \node[font=\footnotesize, text=inkgray] at (2.8, -0.95) {$P_x(e^{j\omega}) = \abs{H(e^{j\omega})}^2 \sigma^2$};
+\end{tikzpicture}

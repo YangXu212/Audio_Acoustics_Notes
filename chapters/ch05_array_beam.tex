@@ -1,0 +1,538 @@
+% ============================================================================
+% ch05_array_beam.tex —— 第 5 章 传声器阵列基础与波束形成
+% 对应手写笔记 P35--P53 及 Sec. 5 PPT
+% ============================================================================
+\chapter{传声器阵列基础与波束形成}
+\label{ch:array}
+
+单通道音频处理仅能利用时间 $t$ 与频率 $\omega$ 两个维度；由多个传声器按特定几何拓扑（线阵、平面阵、立体阵）组成的\textbf{传声器阵列}引入了空间维度 $s$，将观测信号拓展至三维时空频表示 $X(\omega, t, s)$。其核心任务包括：（1）增强特定方位的目标声信号（波束形成）；（2）估计声源方位（DOA / 声源定位）；（3）采集完备声场信息；（4）盲源分离与听觉场景分析。
+
+\begin{remark}
+  本章与课程课件一致，改用 $i$ 表示虚数单位（$i^2=-1$），避免与求和或通道指标混用。
+\end{remark}
+
+% ----------------------------------------------------------------------------
+\section{均匀线阵模型与经典固定波束}
+
+\subsection{平面波声场、导向向量与空间采样定理}
+
+从远场单频平面波模型入手，空间位置 $\vect{r}$ 处的声压写作
+\begin{equation}
+  p(\omega, t, \vect{r}) = p_a e^{i(\omega t - \vect{k}\cdot\vect{r})},
+\end{equation}
+其中 $\vect{k}$ 为波数矢量，$\abs{\vect{k}} = k = \omega/c = 2\pi/\lambda$。考虑图~\ref{fig:ula} 所示包含 $M$ 个全指向传声器的\textbf{均匀线阵（ULA）}，相邻阵元间距为 $d$，平面波以与阵列法线成夹角 $\theta$ 的方向入射。取第 $0$ 号阵元为参考（相对初相位为零），则第 $m$ 号阵元（$m=0,1,\dots,M-1$）的传播延时与采集信号为
+\begin{equation}
+  \tau_m = \frac{m d \sin\theta}{c}, \qquad
+  x_m(t) = e^{i\omega(t - \tau_m)}.
+\end{equation}
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/fig_ch5_ula}
+  \caption{$M$ 元均匀线阵（ULA）平面波入射几何与加权求和波束形成结构}
+  \label{fig:ula}
+\end{figure}
+
+为第 $m$ 个阵元分配复数权值 $w_m$ 并求和，阵列输出为
+\begin{equation}
+  y(t) = \sum_{m=0}^{M-1} w_m e^{i\omega(t-\tau_m)} = e^{i\omega t}\sum_{m=0}^{M-1} w_m e^{-i\omega\tau_m}.
+\end{equation}
+略去与指向性无关的时间因子 $e^{i\omega t}$，定义阵列响应函数（波束方向图）：
+\begin{equation}
+  P(\omega,\theta) = \sum_{m=0}^{M-1} w_m e^{-i\omega\tau_m} = \vect{w}\T\vect{g}(\omega,\theta),
+  \label{eq:array-response}
+\end{equation}
+其中 $\vect{w} = [w_0, w_1, \dots, w_{M-1}]\T$ 为权值向量，而仅取决于阵列几何、频率与入射角的向量
+\begin{equation}
+  \vect{g}(\omega,\theta)
+  = \bigl[1,\, e^{-i\omega\tau_1},\, \dots,\, e^{-i\omega\tau_{M-1}}\bigr]\T
+  = \left[1,\, e^{-i\frac{\omega d\sin\theta}{c}},\, \dots,\, e^{-i\frac{\omega(M-1)d\sin\theta}{c}}\right]\!\T
+\end{equation}
+称为\textbf{导向向量（Steering Vector）}。
+
+\begin{remark}
+  阵列响应亦可约定为共轭内积形式 $P(\omega,\theta)=\vect{w}\Herm\vect{g}(\omega,\theta)$（如第~\ref{ch:localization} 章空间谱估计），只要后续自相关定义与求导推导保持统一即可。本章沿用 $\vect{w}\T\vect{g}(\omega,\theta)$。
+\end{remark}
+
+为避免可见角域内部出现空间混叠，相邻阵元的相位差须对所有 $\theta\in[-\pi/2,\pi/2]$ 满足 $\abs{\frac{\omega d\sin\theta}{c}} \le \pi$，即
+\begin{equation}
+  \frac{\omega d}{c} \le \pi \iff d \le \frac{\lambda}{2}.
+\end{equation}
+这正是\textbf{空间 Nyquist 采样定理}。临界间距 $d=\lambda/2$ 下，两个端射方向 $\theta=\pm\pi/2$ 的导向向量相同。此时令等效空间数字频率 $\Omega = \pi\sin\theta\in[-\pi,\pi]$，阵列响应化为
+\begin{equation}
+  P(\omega,\theta) = \sum_{m=0}^{M-1} w_m e^{-im\pi\sin\theta} = \sum_{m=0}^{M-1} w_m e^{-im\Omega},
+\end{equation}
+形式上与 $M$ 抽头 FIR 滤波器的 DTFT 完全一致，因此 DSP 中所有 FIR 滤波器设计方法（如窗函数法）均可直接迁移至波束设计。若阵元间距小于半波长，即 $d = \alpha\frac{\lambda}{2}$（$0<\alpha<1$），则 $\Omega = \alpha\pi\sin\theta \in [-\alpha\pi,\alpha\pi]$，FIR 设计依然适用，且无需关心可见区之外 $[-\pi,-\alpha\pi)\cup(\alpha\pi,\pi]$ 的响应。
+
+\subsection{声柱、枪式传声器与延时求和（DS）波束}
+
+\paragraph{1. 声柱类比（Broadside 阵）}
+依据声学互易原理，将《声学基础》中的点声源“声柱”替换为等权全指向传声器，即 $\vect{w} = [1, 1, \dots, 1]\T$：
+\begin{equation}
+  P(\omega,\theta) = \sum_{m=0}^{M-1} e^{-imkd\sin\theta}
+  = e^{-i\frac{M-1}{2}kd\sin\theta}\frac{\sin\!\left(\frac{M}{2}kd\sin\theta\right)}{\sin\!\left(\frac{1}{2}kd\sin\theta\right)}.
+\end{equation}
+当 $\theta = 0$（阵列法向，称为\textbf{舷侧方向 / Broadside}）时响应取得最大值 $M$。
+
+\paragraph{2. 枪式传声器类比（Endfire 阵）}
+枪式传声器（干涉管，见图~\ref{fig:shotgun}）在腔管侧壁等距开 $M$ 个进声孔，各孔声波进入管内后均转化为平面波向振膜传播，等效为各阵元自带线性递增的相位补偿权值 $\vect{w} = [1,\, e^{ikd},\, e^{i2kd},\, \dots,\, e^{i(M-1)kd}]\T$。其幅度指向性为
+\begin{equation}
+  D(\omega,\theta) = \abs{P(\omega,\theta)} = \abs{\frac{\sin\!\left[\frac{M}{2}kd(1 - \sin\theta)\right]}{\sin\!\left[\frac{1}{2}kd(1 - \sin\theta)\right]}},
+\end{equation}
+在 $\theta = \pi/2$（阵列轴向，称为\textbf{端射方向 / Endfire}）响应最大。
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/fig_ch5_shotgun}
+  \caption{枪式传声器（干涉管）的等距开孔与端射干涉原理}
+  \label{fig:shotgun}
+\end{figure}
+
+\paragraph{3. 延时求和（Delay-and-Sum, DS）波束}
+更一般地，若希望主瓣指向任意期望方位 $\theta_c$，只需取权值补偿该方向的传播相移：
+\begin{equation}
+  \vect{w} = \bigl[1,\, e^{ikd\sin\theta_c},\, e^{i2kd\sin\theta_c},\, \dots,\, e^{i(M-1)kd\sin\theta_c}\bigr]\T,
+\end{equation}
+相应指向性为
+\begin{equation}
+  D(\omega,\theta) = \abs{\frac{\sin\!\left[\frac{M}{2}kd(\sin\theta_c - \sin\theta)\right]}{\sin\!\left[\frac{1}{2}kd(\sin\theta_c - \sin\theta)\right]}}.
+\end{equation}
+声柱与枪式传声器分别是 $\theta_c=0$ 和 $\theta_c=\pi/2$ 时的两个特例。
+
+% ----------------------------------------------------------------------------
+\section{窄带波束优化设计方法}
+
+本节固定考察单频信号，略去导向向量中的 $\omega$ 记号，直接围绕期望指向性 $P_0(\theta)$ 或阵列输出功率构造优化问题求解最优复权值 $\vect{w}\in\CC^M$。
+
+\subsection{预备知识：Wirtinger 复梯度}
+
+对实值目标函数（如 $\norm{\vect{p}-\vect{p}_0}^2$），其关于复变量 $w=x+iy$ 并不满足 Cauchy--Riemann 解析条件，无法使用经典复变导数。信号处理中引入 \textbf{Wirtinger 偏导数}：
+\begin{equation}
+  \frac{\partial f(w)}{\partial w} = \frac{1}{2}\!\left(\frac{\partial f}{\partial x} - i\frac{\partial f}{\partial y}\right), \qquad
+  \frac{\partial f(w)}{\partial w^*} = \frac{1}{2}\!\left(\frac{\partial f}{\partial x} + i\frac{\partial f}{\partial y}\right).
+\end{equation}
+由此可直接验证 $\frac{\partial w^*}{\partial w} = 0$、$\frac{\partial w}{\partial w^*} = 0$——\textbf{计算时将 $w$ 与 $w^*$ 视为彼此独立的变量}。本质上，这是对实部 $x$ 与虚部 $y$ 两个实变函数联合求极值的紧凑记法；由于实值函数对 $\vect{w}$ 求导往往只保留 $\vect{w}^*$，工程中通常直接令 $\frac{\partial f}{\partial\vect{w}^*} = \vect{0}$ 求解 $\vect{w}$。常用复向量梯度（分母布局）列于表~\ref{tab:wirtinger}，其中前 4 行最为常用。
+
+\begin{table}[htbp]
+  \centering
+  \caption{常用复向量函数 Wirtinger 梯度（分母布局）}
+  \label{tab:wirtinger}
+  \small
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    函数类型 & 表达式 $f(\vect{w})$ & $\partial f / \partial \vect{w}$ & $\partial f / \partial \vect{w}^*$ \\
+    \midrule
+    标量函数 & $\Real[\vect{w}\Herm\vect{x}]$ & $\frac{1}{2}\vect{x}^*$ & $\frac{1}{2}\vect{x}$ \\
+    标量函数 & $\vect{w}\Herm\vect{x}$ & $\vect{0}$ & $\vect{x}$ \\
+    标量函数 & $\vect{x}\Herm\vect{w}$ & $\vect{x}^*$ & $\vect{0}$ \\
+    二次型   & $\vect{w}\Herm\mat{R}\vect{w}$ & $\mat{R}\T\vect{w}^*$ & $\mat{R}\vect{w}$ \\
+    向量函数 & $\mat{H}_1\vect{w} + \mat{H}_2\vect{w}^*$ & $\mat{H}_1\T$ & $\mat{H}_2\T$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{最小二乘法（LS）、正则化与约束最小二乘（CLS）}
+
+\paragraph{1. 无约束最小二乘（LS）}
+将角度空间离散化为 $N$ 个采样点 $\theta_0, \theta_1, \dots, \theta_{N-1}$，记矩阵 $\mat{G} = [\vect{g}(\theta_0), \vect{g}(\theta_1), \dots, \vect{g}(\theta_{N-1})]\T \in \CC^{N\times M}$，实际响应与期望响应向量分别为 $\vect{p} = \mat{G}\vect{w}$ 与 $\vect{p}_0\in\CC^N$。优化问题为 $\argmin_{\vect{w}} \norm{\mat{G}\vect{w} - \vect{p}_0}_2^2$。对 $\vect{w}^*$ 求导置零：
+\begin{equation}
+  \frac{\partial}{\partial\vect{w}^*}\bigl(\vect{w}\Herm\mat{G}\Herm\mat{G}\vect{w} - \vect{p}_0\Herm\mat{G}\vect{w} - \vect{w}\Herm\mat{G}\Herm\vect{p}_0 + \vect{p}_0\Herm\vect{p}_0\bigr)
+  = \mat{G}\Herm\mat{G}\vect{w} - \mat{G}\Herm\vect{p}_0 = \vect{0},
+\end{equation}
+解得（与第~\ref{ch:wiener} 章 LS 维纳滤波同构；若 $\mat{G}\Herm\mat{G}$ 不满秩则借助复矩阵 SVD $\mat{G}=\mat{U}\bmat{\Sigma}\mat{V}\Herm$ 取伪逆）：
+\begin{equation}
+  \vect{w}_{\mathrm{LS}} = (\mat{G}\Herm\mat{G})^{-1}\mat{G}\Herm\vect{p}_0.
+\end{equation}
+
+\paragraph{2. 鲁棒性与 Tikhonov 正则化（岭回归）}
+原始 LS 高度依赖理想平面波模型。高角度采样下 $\mat{G}$ 的行向量近似线性相关，实际声场存在导向误差 $\tilde{\mat{G}} = \mat{G} + \Delta\mat{G}$ 时，$\mat{G}\Herm\mat{G}$ 接近奇异，求逆会导致权值发散。引入权值能量惩罚项（即岭回归 / Tikhonov 正则化，类似于深度学习中的权重衰减）：
+\begin{equation}
+  \argmin_{\vect{w}} \bigl(\norm{\mat{G}\vect{w} - \vect{p}_0}_2^2 + \lambda\norm{\vect{w}}_2^2\bigr)
+  \implies \vect{w} = (\mat{G}\Herm\mat{G} + \lambda\mat{I})^{-1}\mat{G}\Herm\vect{p}_0,
+\end{equation}
+对角加载项 $\lambda\mat{I}$（$\lambda>0$ 人为设定）有效抬升小特征值，防止矩阵病态求逆。
+
+\paragraph{3. 约束最小二乘（CLS）}
+LS 不能严格保证特定方向（如目标正前方响应为 $1$ 或某干扰方向置零）的增益。施加 $L$ 个线性约束 $\mat{C}\vect{w} = \vect{f}$（$\mat{C}\in\CC^{L\times M}$，$L < M$，否则方程本身已定解）：
+\begin{equation}
+  \argmin_{\vect{w}} \norm{\mat{G}\vect{w} - \vect{p}_0}_2^2, \qquad \text{s.t.}\quad \mat{C}\vect{w} = \vect{f}.
+\end{equation}
+为使对 $\vect{w}^*$ 求导能显式出现约束项，对约束取共轭引入拉格朗日函数（略去对 $\vect{w}^*$ 导数为零的项）：
+\begin{equation}
+  J_{\mathrm{CLS}}(\vect{w}) = \vect{w}\Herm\mat{G}\Herm\mat{G}\vect{w} - \vect{w}\Herm\mat{G}\Herm\vect{p}_0 + \bvec{\lambda}\T\mat{C}^*\vect{w}^*.
+\end{equation}
+令 $\frac{\partial J_{\mathrm{CLS}}}{\partial\vect{w}^*} = \mat{G}\Herm\mat{G}\vect{w} - \mat{G}\Herm\vect{p}_0 + \mat{C}\Herm\bvec{\lambda} = \vect{0}$，得 $\vect{w} = (\mat{G}\Herm\mat{G})^{-1}(\mat{G}\Herm\vect{p}_0 - \mat{C}\Herm\bvec{\lambda})$。回代约束 $\mat{C}\vect{w} = \vect{f}$，因 $L\times L$ 方阵 $\mat{C}(\mat{G}\Herm\mat{G})^{-1}\mat{C}\Herm$ 可逆，解出 $\bvec{\lambda}$ 再代回即得 CLS 闭式解：
+\begin{equation}
+  \vect{w}_{\mathrm{CLS}} = (\mat{G}\Herm\mat{G})^{-1}\mat{G}\Herm\vect{p}_0
+  - (\mat{G}\Herm\mat{G})^{-1}\mat{C}\Herm\bigl[\mat{C}(\mat{G}\Herm\mat{G})^{-1}\mat{C}\Herm\bigr]^{-1}\!\left[\mat{C}(\mat{G}\Herm\mat{G})^{-1}\mat{G}\Herm\vect{p}_0 - \vect{f}\right].
+  \label{eq:cls-sol}
+\end{equation}
+
+\subsection{线性约束最小方差（LCMV）与 MVDR}
+
+\textbf{线性约束最小方差（Linearly Constrained Minimum Variance, LCMV）}不再指定全局期望方向图 $\vect{p}_0$，而是在满足指定方向峰值或零陷约束 $\mat{C}\vect{w} = \vect{f}$ 的前提下，最小化阵列输出总功率（当仅对单一期望方向施加无失真约束时，特化为著名的 \textbf{MVDR} 波束形成器）。
+
+\paragraph{1. 静态（各向同性）LCMV}
+取最小化各方向响应平方和 $\min_{\vect{w}} \vect{p}\Herm\vect{p}$ s.t.\ $\mat{C}\vect{w}=\vect{f}$。这正是式~\eqref{eq:cls-sol} 中令 $\vect{p}_0 = \vect{0}$ 的特例，直接得出：
+\begin{equation}
+  \vect{w}_{\mathrm{LCMV}} = (\mat{G}\Herm\mat{G})^{-1}\mat{C}\Herm\bigl[\mat{C}(\mat{G}\Herm\mat{G})^{-1}\mat{C}\Herm\bigr]^{-1}\vect{f}.
+\end{equation}
+注意目标 $\vect{p}\Herm\vect{p} = \sum_{n=0}^{N-1}\abs{P_n}^2$ 对各入射方向赋以相等权重，隐含了声场\textbf{各向同性（扩散声场）}的模型假设。
+
+\paragraph{2. 一般信号相关的 LCMV}
+实际接收复信号向量 $\vect{x}$ 来自不同方向的功率并不均匀，应直接最小化真实输出功率 $\E[\abs{\vect{w}\T\vect{x}}^2]$：
+\begin{equation}
+  \E\!\left[\abs{\vect{w}\T\vect{x}}^2\right] = \E\!\left[(\vect{w}\T\vect{x})^*(\vect{x}\T\vect{w})\right] = \vect{w}\Herm\E[\vect{x}^*\vect{x}\T]\vect{w} = \vect{w}\Herm\mat{R}_x\vect{w},
+\end{equation}
+其中 $\mat{R}_x = \E[\vect{x}^*\vect{x}\T] \in \CC^{M\times M}$ 为空间自协方差矩阵（与 $\E[\vect{x}\vect{x}\Herm]$ 差一复共轭，源于响应取 $\vect{w}\T\vect{x}$ 而非 $\vect{w}\Herm\vect{x}$）。将上式中的 $\mat{G}\Herm\mat{G}$ 替换为 $\mat{R}_x$，立得一般 LCMV 解：
+\begin{equation}
+  \vect{w} = \mat{R}_x^{-1}\mat{C}\Herm\bigl(\mat{C}\mat{R}_x^{-1}\mat{C}\Herm\bigr)^{-1}\vect{f}.
+\end{equation}
+
+\subsection{特征滤波器法（Eigenfilter Methods）}
+
+LS 类方法需人为指定目标方向图的绝对数值 $\vect{p}_0$ 且涉及矩阵求逆。实际指向性设计更关心\textbf{各方向幅度响应之间的相对比值}，由此引出三类\textbf{特征滤波器法}，全部归结为特征值或广义特征值问题，彻底回避了矩阵求逆。
+
+\paragraph{目标 1：最小化相对于参考方向的响应差异}
+选定通带内参考方向 $\theta_r$ 及相对权重函数 $\kappa(\theta)$（通常通带取 $1$、阻带取 $0$），并施加权值功率归一化 $\vect{w}\Herm\vect{w} = 1$ 以避免平凡解 $\vect{w}=\vect{0}$：
+\begin{equation}
+  \argmin_{\vect{w}} \sum_{\theta} \abs{P(\theta) - \kappa(\theta)P(\theta_r)}^2, \qquad \text{s.t.}\quad \vect{w}\Herm\vect{w} = 1.
+\end{equation}
+将 $P(\theta)=\vect{w}\T\vect{g}(\theta)$ 代入整理为二次型：
+\begin{equation}
+  \sum_{\theta}\abs{\vect{w}\T\bigl(\vect{g}(\theta)-\kappa(\theta)\vect{g}(\theta_r)\bigr)}^2 = \vect{w}\Herm\mat{R}\vect{w},
+\end{equation}
+其中 Hermitian 矩阵 $\mat{R} = \sum_\theta\bigl(\vect{g}(\theta)-\kappa(\theta)\vect{g}(\theta_r)\bigr)^*\bigl(\vect{g}(\theta)-\kappa(\theta)\vect{g}(\theta_r)\bigr)\T$。构造拉格朗日函数 $\vect{w}\Herm\mat{R}\vect{w} - \lambda\vect{w}\Herm\vect{w}$，求导置零得 $\mat{R}\vect{w} = \lambda\vect{w}$，此时目标值恰为 $\vect{w}\Herm\mat{R}\vect{w} = \lambda$。故最优权值即为\textbf{$\mat{R}$ 最小特征值对应的特征向量}（“特征滤波器”因此得名）。若将归一化约束替换为线性约束 $\mat{C}\vect{w}=\vect{f}$，则解退化为与 LCMV 同形：$\vect{w} = \mat{R}^{-1}\mat{C}\Herm(\mat{C}\mat{R}^{-1}\mat{C}\Herm)^{-1}\vect{f}$。
+
+\paragraph{目标 2：最大化通带与阻带功率响应对比度}
+记通带角度集为 $\Theta_p$、阻带角度集为 $\Theta_s$，定义通带矩阵 $\mat{R}_p = \sum_{\theta\in\Theta_p}\vect{g}^*(\theta)\vect{g}\T(\theta)$ 与阻带矩阵 $\mat{R}_s = \sum_{\theta\in\Theta_s}\vect{g}^*(\theta)\vect{g}\T(\theta)$，优化目标为最大化广义瑞利商：
+\begin{equation}
+  \argmax_{\vect{w}} \frac{\vect{w}\Herm\mat{R}_p\vect{w}}{\vect{w}\Herm\mat{R}_s\vect{w}}
+  \iff \argmax_{\vect{w}}\ \vect{w}\Herm\mat{R}_p\vect{w},\quad \text{s.t.}\ \vect{w}\Herm\mat{R}_s\vect{w} = 1.
+\end{equation}
+拉格朗日求导得\textbf{广义（泛化）特征值问题}：
+\begin{equation}
+  \mat{R}_p\vect{w} = \lambda\mat{R}_s\vect{w}, \qquad \det(\mat{R}_p - \lambda\mat{R}_s) = 0.
+\end{equation}
+因 $\mat{R}_s$ 为正定 Hermitian 矩阵，存在唯一 Cholesky 分解 $\mat{R}_s = \mat{R}\Herm\mat{R}$（$\mat{R}$ 为对角元正实数的上三角可逆阵）。令 $\vect{y} = \mat{R}\vect{w}$，则广义特征值方程化为标准 Hermitian 特征值问题：
+\begin{equation}
+  \bigl(\mat{R}\Herm\bigr)^{-1}\mat{R}_p\mat{R}^{-1}\vect{y} = \lambda\vect{y}, \qquad \vect{w}\Herm\mat{R}_p\vect{w} = \vect{y}\Herm\lambda\vect{y} = \lambda.
+\end{equation}
+故最优解为矩阵对 $(\mat{R}_p, \mat{R}_s)$ \textbf{最大广义特征值对应的广义特征向量}。
+
+\emph{带线性约束 $\mat{C}\vect{w} = \vect{f}$ 的扩展}：将权值与矩阵增广一维，令
+\begin{equation}
+  \hat{\vect{w}} = \begin{bmatrix}\vect{w}\\-1\end{bmatrix} \in \CC^{M+1}, \qquad
+  \hat{\mat{C}} = [\mat{C},\,\vect{f}] \in \CC^{L\times(M+1)}, \qquad
+  \hat{\mat{R}}_p = \begin{bmatrix}\mat{R}_p & \vect{0}\\\vect{0}\T & 0\end{bmatrix}, \quad
+  \hat{\mat{R}}_s = \begin{bmatrix}\mat{R}_s & \vect{0}\\\vect{0}\T & 0\end{bmatrix}.
+\end{equation}
+原非齐次约束化为齐次约束 $\hat{\mat{C}}\hat{\vect{w}} = \vect{0}$。因无冗余约束时 $\rank(\hat{\mat{C}})=L$，其零空间维数为 $M-L+1$。构造行满秩零空间矩阵 $\mat{B}\in\CC^{(M-L+1)\times(M+1)}$ 使 $\hat{\mat{C}}\mat{B}\T = \mat{0}$，令 $\hat{\vect{w}} = \mat{B}\T\tilde{\vect{w}}$（$\tilde{\vect{w}}\in\CC^{M-L+1}$），则 $\hat{\vect{w}}\Herm = \tilde{\vect{w}}\Herm\mat{B}^*$，转化为无约束优化问题：
+\begin{equation}
+  \argmax_{\tilde{\vect{w}}} \frac{\tilde{\vect{w}}\Herm(\mat{B}^*\hat{\mat{R}}_p\mat{B}\T)\tilde{\vect{w}}}{\tilde{\vect{w}}\Herm(\mat{B}^*\hat{\mat{R}}_s\mat{B}\T)\tilde{\vect{w}}}.
+\end{equation}
+解出 $\tilde{\vect{w}}$ 并重构 $\hat{\vect{w}} = \mat{B}\T\tilde{\vect{w}}$ 后，须将最后一位归一化为 $-1$ 以还原 $\vect{w} = -\hat{\vect{w}}(0:M-1)/\hat{\vect{w}}(M)$。
+
+\paragraph{目标 3：全面最小二乘法（Total Least Squares, TLS）}
+以一维拟合 $p = wg$ 为例（见图~\ref{fig:tls-geom}）：普通 LS 仅最小化目标点 $(g_i, p_{0,i})$ 到拟合直线的\textbf{纵轴间距}平方和；而更几何对称的 TLS 则最小化点到直线的\textbf{垂直距离}平方和。推广至高维超平面 $\vect{w}\T\vect{g} - p = [\vect{w}\T, -1]\begin{bmatrix}\vect{g}\\p\end{bmatrix} = 0$（法向量为 $[\vect{w}\T,-1]\T$），各目标点到超平面的垂直距离平方和在复数域上即得 TLS 目标函数：
+\begin{equation}
+  \argmin_{\vect{w}} \frac{\norm{\mat{G}\vect{w} - \vect{p}_0}_2^2}{\vect{w}\Herm\vect{w} + 1}.
+\end{equation}
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/fig_ch5_tls_geom}
+  \caption{普通最小二乘（纵轴误差）与全面最小二乘（正交垂直距离）的几何对比}
+  \label{fig:tls-geom}
+\end{figure}
+
+令增广向量 $\hat{\vect{w}} = [\vect{w}\Herm, -1]\Herm = \begin{bmatrix}\vect{w}\\-1\end{bmatrix}$ 与 $(M+1)\times(M+1)$ 阶 Hermitian 矩阵
+\begin{equation}
+  \hat{\mat{R}} =
+  \begin{bmatrix}
+    \mat{G}\Herm\mat{G} & \mat{G}\Herm\vect{p}_0 \\
+    \vect{p}_0\Herm\mat{G} & \vect{p}_0\Herm\vect{p}_0
+  \end{bmatrix},
+\end{equation}
+展开即可验证目标函数严格化为标准\textbf{瑞利商（Rayleigh Quotient）}：
+\begin{equation}
+  \argmin_{\hat{\vect{w}}} \frac{\hat{\vect{w}}\Herm\hat{\mat{R}}\hat{\vect{w}}}{\hat{\vect{w}}\Herm\hat{\vect{w}}}.
+\end{equation}
+Hermitian 矩阵瑞利商的极小值即为最小特征值，故 $\hat{\vect{w}}$ 取 $\hat{\mat{R}}$ \textbf{最小特征值对应的特征向量}，最后同样做末位归 $-1$ 化：$\vect{w} = -\hat{\vect{w}}(0:M-1)/\hat{\vect{w}}(M)$。
+
+\subsection{基于阵列特征参数的波束设计：WNG、DI 与超指向波束}
+
+\paragraph{空间相干矩阵与典型噪声场}
+用 $M\times M$ Hermitian \textbf{空间相干矩阵} $\bmat{\Gamma}(\omega)$ 描述噪声场中任意两传声器 $(m_1, m_2)$ 间的频域相干性：
+\begin{equation}
+  \Gamma_{m_1,m_2}(\omega) = \frac{P_{m_1,m_2}(\omega)}{\sqrt{P_{m_1,m_1}(\omega)P_{m_2,m_2}(\omega)}}.
+\end{equation}
+在空间均匀噪声场下（各阵元噪声自功率谱均为 $P_{\mathrm{noise}}(\omega)$），记阵列噪声矢量为 $\vect{N}(\omega)$，则 $\bmat{\Gamma}(\omega) = \frac{\E[\vect{N}^*(\omega)\vect{N}\T(\omega)]}{P_{\mathrm{noise}}(\omega)}$。三类常见噪声场模型如下：
+\begin{equation}
+  \begin{cases}
+    \text{相干噪声场：} & \abs{\Gamma_{m_1,m_2}(\omega)} = 1, \\[3pt]
+    \text{空间白噪声场（如传声器本底自噪）：} & \Gamma_{m_1,m_2}(\omega) = \delta_{m_1,m_2}\ (\bmat{\Gamma}=\mat{I}), \\[4pt]
+    \text{球面各向同性散射噪声场（混响场）：} & \Gamma_{m_1,m_2}(\omega) = \dfrac{\sin(k d_{m_1,m_2})}{k d_{m_1,m_2}}.
+  \end{cases}
+\end{equation}
+
+\paragraph{阵列增益、WNG 与 DI}
+设期望方向 $\theta_c$ 入射单频目标信号，阵列输入 $\vect{x}(\omega) = a\,\vect{g}(\omega,\theta_c) + \vect{N}(\omega)$，输入信噪比 $\mathrm{SNR}_{\mathrm{in}} = \E[\abs{a}^2]/P_{\mathrm{noise}}$。波束输出信噪比为
+\begin{equation}
+  \mathrm{SNR}_{\mathrm{out}} = \frac{\abs{\vect{w}\T\vect{g}(\omega,\theta_c)}^2 \E[\abs{a}^2]}{\vect{w}\Herm\E[\vect{N}^*\vect{N}\T]\vect{w}}
+  = \frac{\abs{\vect{w}\T\vect{g}(\omega,\theta_c)}^2}{\vect{w}\Herm\bmat{\Gamma}(\omega)\vect{w}}\cdot\mathrm{SNR}_{\mathrm{in}}.
+\end{equation}
+定义\textbf{阵列增益（Array Gain）} $G(\omega) = \mathrm{SNR}_{\mathrm{out}}/\mathrm{SNR}_{\mathrm{in}}$，其两个核心特例分别为：
+\begin{align}
+  \text{白噪声增益（表征鲁棒性，}\bmat{\Gamma}=\mat{I}\text{）：} &\quad
+  \mathrm{WNG}(\omega) = \frac{\abs{\vect{w}\T\vect{g}(\omega,\theta_c)}^2}{\vect{w}\Herm\vect{w}}, \\
+  \text{指向性因子（散射噪声场，}\bmat{\Gamma}=\bmat{\Gamma}_{\mathrm{diffuse}}\text{）：} &\quad
+  \mathrm{DI}(\omega) = \frac{\abs{\vect{w}\T\vect{g}(\omega,\theta_c)}^2}{\vect{w}\Herm\bmat{\Gamma}_{\mathrm{diffuse}}(\omega)\vect{w}}.
+\end{align}
+\begin{remark}
+  部分教材将上式线性比值称为指向性因子（Directivity Factor, DF），而将其分贝值 $10\log_{10}\mathrm{DF}$ 称为指向性指数（Directivity Index, DI）；本笔记沿用课程课件记号直接记线性比值为 $\mathrm{DI}(\omega)$。
+\end{remark}
+
+\paragraph{1. 最大化 WNG（最稳健波束，等价于 DS 波束）}
+优化目标 $\argmax_{\vect{w}}\mathrm{WNG}(\omega)$ 等价于带约束最小化权值能量 $\argmin_{\vect{w}} \vect{w}\Herm\vect{w}$，s.t.\ $\abs{\vect{w}\T\vect{g}(\omega,\theta_c)}^2 = 1$。构造拉格朗日函数 $\xi = \vect{w}\Herm\vect{w} - \lambda\vect{w}\Herm\vect{g}^*\vect{g}\T\vect{w}$，对 $\vect{w}^*$ 求导置零得
+\begin{equation}
+  \bigl(\vect{g}^*\vect{g}\T\bigr)\vect{w} = \frac{1}{\lambda}\vect{w}.
+\end{equation}
+秩 $1$ 矩阵 $\vect{g}^*\vect{g}\T$ 仅有唯一非零特征值 $\vect{g}\T\vect{g}^* = \norm{\vect{g}}_2^2 = M$，对应特征向量为 $\vect{w} = c\,\vect{g}^*(\omega,\theta_c)$。代入归一化约束定出常数 $c = 1/M$，即得
+\begin{equation}
+  \vect{w}_{\max\text{-}\mathrm{WNG}} = \frac{\vect{g}^*(\omega,\theta_c)}{M}, \qquad \mathrm{WNG}_{\max}(\omega) = M.
+\end{equation}
+这与延时求和（DS）波束仅差整体比例因子 $1/M$，因此 \textbf{DS 波束是所有波束形成器中白噪声增益最高、对阵元幅相误差最稳健的波束}。
+
+\paragraph{2. 最大化 DI（超指向波束，Superdirective Beamformer）}
+优化目标 $\argmin_{\vect{w}} \vect{w}\Herm\bmat{\Gamma}_{\mathrm{diffuse}}\vect{w}$，s.t.\ $\abs{\vect{w}\T\vect{g}(\omega,\theta_c)}^2 = 1$。同理求导得 $\bmat{\Gamma}_{\mathrm{diffuse}}^{-1}\vect{g}^*\vect{g}\T\vect{w} = \frac{1}{\lambda}\vect{w}$，试探解 $\vect{w} = c\,\bmat{\Gamma}_{\mathrm{diffuse}}^{-1}\vect{g}^*(\omega,\theta_c)$ 并利用 Hermitian 矩阵二次型为实数的性质确定 $c$，得到\textbf{超指向波束}及其最优指向性因子：
+\begin{equation}
+  \vect{w}_{\mathrm{SD}} = \frac{\bmat{\Gamma}_{\mathrm{diffuse}}^{-1}\vect{g}^*(\omega,\theta_c)}{\vect{g}\Herm(\omega,\theta_c)\bmat{\Gamma}_{\mathrm{diffuse}}^{-1}\vect{g}(\omega,\theta_c)},
+  \qquad
+  \mathrm{DI}_{\mathrm{SD}}(\omega) = \vect{g}\Herm(\omega,\theta_c)\bmat{\Gamma}_{\mathrm{diffuse}}^{-1}\vect{g}(\omega,\theta_c).
+\end{equation}
+
+图~\ref{fig:di-wng} 展示了 $d = 5\,\text{cm}, M = 5$ 的端射阵列（$\theta_c=\pi/2$）下 DS 与超指向波束的 $\mathrm{DI}$ 和 $\mathrm{WNG}$ 频响对比（声速取 $c=343\,\text{m/s}$）。其中 DS 波束的指向性因子为 $\mathrm{DI}_{\mathrm{DS}} = \frac{M^2}{\vect{g}\Herm\bmat{\Gamma}_{\mathrm{diffuse}}\vect{g}}$、白噪声增益恒为 $M=5$；超指向波束的白噪声增益为 $\mathrm{WNG}_{\mathrm{SD}} = \frac{(\vect{g}\Herm\bmat{\Gamma}_{\mathrm{diffuse}}^{-1}\vect{g})^2}{\vect{g}\Herm\bmat{\Gamma}_{\mathrm{diffuse}}^{-2}\vect{g}}$。
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/fig_ch5_di_wng}
+  \caption{端射阵列中 DS 与超指向波束的 DI 和 WNG 随频率的变化（$M = 5$，$d = 5\,\text{cm}$）}
+  \label{fig:di-wng}
+\end{figure}
+
+从图~\ref{fig:di-wng} 可以清晰看出两者在高低频的物理行为：
+\begin{itemize}
+  \item \textbf{低频病态与白噪放大}：当 $f\to 0$ 时 $kd\to 0$，$\bmat{\Gamma}_{\mathrm{diffuse}}$ 趋近全 $1$ 矩阵、严重近奇异（极小特征值趋零）。尽管端射超指向波束在理论上可达极高的指向性极限 $\mathrm{DI}\to M^2 = 25$，但求逆导致权值范数急剧膨胀，使低频区 $\mathrm{WNG}\ll 1$（远低于 $1$，会严重放大阵元本底白噪声与微小失配误差，工程上不可接受）。
+  \item \textbf{高频重合}：当 $f = \frac{c}{2d} = 3430\,\text{Hz}$ 时 $kd=\pi$，散射相干矩阵非对角元 $\frac{\sin(m\pi)}{m\pi}=0$，恰好退化为 $\bmat{\Gamma}_{\mathrm{diffuse}} = \mat{I}$，此时超指向波束与 DS 波束完全重合。
+\end{itemize}
+
+\paragraph{3. 稳健超指向波束（对角加载正则化）}
+为在指向性与鲁棒性之间折中，同时最小化指向性倒数与加权白噪声增益倒数：
+\begin{equation}
+  \min_{\vect{w}} \left[\frac{1}{\mathrm{DI}(\omega)} + \lambda\frac{1}{\mathrm{WNG}(\omega)}\right]
+  \iff \min_{\vect{w}}\ \vect{w}\Herm(\bmat{\Gamma}_{\mathrm{diffuse}} + \lambda\mat{I})\vect{w},\quad \text{s.t.}\ \abs{\vect{w}\T\vect{g}(\omega,\theta_c)}^2 = 1.
+\end{equation}
+立即得出带规整因子 $\lambda>0$ 的稳健超指向波束：
+\begin{equation}
+  \vect{w} = \frac{(\bmat{\Gamma}_{\mathrm{diffuse}} + \lambda\mat{I})^{-1}\vect{g}^*(\omega,\theta_c)}{\vect{g}\Herm(\omega,\theta_c)(\bmat{\Gamma}_{\mathrm{diffuse}} + \lambda\mat{I})^{-1}\vect{g}(\omega,\theta_c)}.
+\end{equation}
+其实质仍是 Tikhonov 正则化（对角加载），通过 $\lambda\mat{I}$ 抑制 $\bmat{\Gamma}_{\mathrm{diffuse}}$ 的低频奇异性，换取可接受的白噪声增益。
+
+% ----------------------------------------------------------------------------
+\section{宽带波束形成}
+
+\subsection{Filter-and-Sum 结构与 Kronecker 导向向量}
+
+音频信号覆盖 $20\,\text{Hz}\sim 20\,\text{kHz}$ 宽频带。由于导向向量 $\vect{g}(\omega,\theta)$ 显式依赖于频率 $\omega$，针对单一频点设计的复标量权值无法适用于其他频点。
+
+\begin{remark}
+  回顾前两节之所以从未讨论时域采样，是因为单频窄带模型始终假定信号为简谐波 $A\cos(\omega t+\varphi)$（复包络 $A e^{i(\omega t+\varphi)}$），只需处理阵元间复相位差即可；推广至宽带信号后，必须引入时间序列滤波以同时处理不同频率成分。
+\end{remark}
+
+宽带波束采用图~\ref{fig:ula} 所示的 \textbf{Filter-and-Sum} 结构：第 $m$ 个传声器后接一个 $K$ 抽头\textbf{实系数} FIR 滤波器 $\vect{w}_m(n) = [w_{m,0}(n), w_{m,1}(n), \dots, w_{m,K-1}(n)]\T \in \RR^K$。记第 $m$ 通道的历史采样向量为 $\vect{x}_m(n) = [x_m(n), x_m(n-1), \dots, x_m(n-K+1)]\T$，将全部 $M$ 个通道拼接成 $MK\times 1$ 实向量 $\vect{w}(n)$ 与 $\vect{x}(n)$，阵列时域输出为
+\begin{equation}
+  y(n) = \sum_{m=0}^{M-1}\sum_{k=0}^{K-1} w_{m,k}(n)\,x_m(n-k) = \sum_{m=0}^{M-1}\vect{w}_m\T(n)\vect{x}_m(n) = \vect{w}\T(n)\vect{x}(n).
+\end{equation}
+\textbf{务必注意}：宽带时域实现中的权值向量 $\vect{w}\in\RR^{MK}$ 是实数滤波器系数，而非复数！
+
+对固定波束（$\vect{w}$ 不随时间 $n$ 变化），转至离散时间傅里叶变换（DTFT）频域分析——此处 $\omega = 2\pi f / f_s$ 为\textbf{归一化数字角频率}：
+\begin{equation}
+  Y(\omega) = \sum_{m=0}^{M-1} W_m(\omega) X_m(\omega), \qquad
+  W_m(\omega) = \sum_{k=0}^{K-1} w_{m,k} e^{-ik\omega} = \vect{w}_m\T\vect{e}(\omega),
+\end{equation}
+其中时间基向量 $\vect{e}(\omega) = [1, e^{-i\omega}, e^{-2i\omega}, \dots, e^{-i(K-1)\omega}]\T \in \CC^K$。设某基准点信号频谱为 $X(\omega)$，第 $m$ 个阵元相对基准点的\textbf{无量纲延时采样点数}为 $\tau_m(\theta) = \frac{d_m\sin\theta}{c}f_s$，故 $X_m(\omega) = X(\omega)e^{-i\omega\tau_m(\theta)}$。由此定义宽带阵列的频空指向性响应函数：
+\begin{equation}
+  H(\omega,\theta) = \frac{Y(\omega)}{X(\omega)} = \sum_{m=0}^{M-1}\vect{w}_m\T\vect{e}(\omega)e^{-i\omega\tau_m(\theta)} = \vect{w}\T\vect{g}(\omega,\theta),
+\end{equation}
+其中 $MK\times 1$ 宽带复导向向量可由窄带空间导向向量 $\vect{g}_n(\omega,\theta) = [e^{-i\omega\tau_0(\theta)},\dots,e^{-i\omega\tau_{M-1}(\theta)}]\T$ 与时间向量 $\vect{e}(\omega)$ 的 \textbf{Kronecker 积}紧凑表达：
+\begin{equation}
+  \vect{g}(\omega,\theta) = \vect{g}_n(\omega,\theta) \otimes \vect{e}(\omega).
+\end{equation}
+
+阵列方向功率响应为实数二次型：
+\begin{equation}
+  \abs{H(\omega,\theta)}^2 = H(\omega,\theta)H^*(\omega,\theta) = \vect{w}\T\mat{G}(\omega,\theta)\vect{w} = \vect{w}\T\mat{G}_R(\omega,\theta)\vect{w},
+\end{equation}
+其中 $\mat{G}(\omega,\theta) = \vect{g}(\omega,\theta)\vect{g}\Herm(\omega,\theta) = \mat{G}_R(\omega,\theta) + i\mat{G}_I(\omega,\theta)$ 为 Hermitian 矩阵，故实部 $\mat{G}_R$ 实对称、虚部 $\mat{G}_I$ 实反对称（$\mat{G}_I\T = -\mat{G}_I$）。
+
+\begin{proposition}[实反对称矩阵 $\mat{G}_I$ 的三条基本性质]\leavevmode
+  \begin{enumerate}
+    \item \textbf{特征值全为纯虚数}：若 $\mat{G}_I\bvec{\xi}=\lambda\bvec{\xi}$，则 $\bvec{\xi}\Herm\mat{G}_I\bvec{\xi} = \lambda\norm{\bvec{\xi}}^2$；另一方面对其取共轭转置有
+    \begin{equation*}
+      (\bvec{\xi}\Herm\mat{G}_I\bvec{\xi})\Herm = \bvec{\xi}\Herm\mat{G}_I\T\bvec{\xi} = -\bvec{\xi}\Herm\mat{G}_I\bvec{\xi} = \lambda^*\norm{\bvec{\xi}}^2,
+    \end{equation*}
+    从而 $\lambda = -\lambda^*$，即 $\lambda$ 为纯虚数。
+    \item \textbf{实二次型恒为零}：对任意实向量 $\vect{x}$，$\vect{x}\T\mat{G}_I\vect{x} = (\vect{x}\T\mat{G}_I\vect{x})\T = \vect{x}\T\mat{G}_I\T\vect{x} = -\vect{x}\T\mat{G}_I\vect{x} \implies \vect{x}\T\mat{G}_I\vect{x} = 0$（这直接保证了 $\vect{w}\T\mat{G}\vect{w} = \vect{w}\T\mat{G}_R\vect{w}$）。
+    \item 在复数域可酉对角化，但在实数域不可对角化，且非零特征值对应特征向量的实部与虚部相互正交。
+  \end{enumerate}
+\end{proposition}
+
+\subsection{宽带波束设计方法}
+
+\paragraph{1. 宽带 DS 波束与分数时延 FIR 滤波器}
+宽带 DS 的核心仍是精确补偿各通道相对采样延时 $\tau_m(\theta_c) = \frac{d_m\sin\theta_c}{c}f_s$，理想冲激响应为 $\delta(n - \tau_m(\theta_c))$。但 $\tau_m(\theta_c)$ 一般并非整数，存在\textbf{分数时延（fractional delay）}采样难题。
+
+\begin{derivproof}[加窗 sinc 分数时延滤波器推导]
+  假设存在一个极高的虚拟采样率 $f_s' = D f_s$，使对所有阵元 $m$ 均有延时点数 $D\tau_m$ 近似为整数。在该高采样率下理想延时冲激为 $w_m'(n') = \delta(n' - D\tau_m)$。为将其降采样 $D$ 倍回原采样率 $f_s$ 且不发生混叠，先经过由窗函数法设计的截止频率为 $\pi/D$ 的低通滤波器 $h(n') = \frac{\sin(\frac{\pi}{D}n')}{\pi n'} W(n')$（可按需附加整体线性相位因果平移），再抽取 $n'=Dn$：
+  \begin{equation*}
+    w_m(n) = (w_m' * h)(Dn) = \frac{\sin\!\bigl[\frac{\pi}{D}(Dn - D\tau_m)\bigr]}{\pi(Dn - D\tau_m)}\,W(Dn - D\tau_m).
+  \end{equation*}
+  约去无关常数幅度因子 $1/D$ 并将窗函数记回原采样网格，即得可解析计算的分数时延 FIR 抽头系数：
+  \begin{equation}
+    w_m(n) = \sinc\!\left(n - \frac{d_m\sin\theta_c}{c}f_s\right)\cdot W\!\left(n - \frac{d_m\sin\theta_c}{c}f_s\right),
+  \end{equation}
+  其中 $\sinc(u) = \frac{\sin(\pi u)}{\pi u}$。当滤波器长度 $K$ 足够大时即可高精度逼近任意分数时延。
+\end{derivproof}
+
+\paragraph{2. 宽带加权最小二乘（WLS）与约束最小二乘（CLS）}
+给定期望宽带复指向性 $D(\omega,\theta) = D_R + iD_I$ 及非负加权函数 $F(\omega,\theta)$，定义频空积分代价函数：
+\begin{equation}
+  J_{\mathrm{LS}}(\vect{w}) = \int_{\Theta}\int_{\Omega} F(\omega,\theta)\abs{H(\omega,\theta) - D(\omega,\theta)}^2\dd\omega\dd\theta.
+\end{equation}
+利用 $\Real\{D(\omega,\theta)H^*(\omega,\theta)\} = \vect{w}\T[D_R(\omega,\theta)\vect{g}_R(\omega,\theta) + D_I(\omega,\theta)\vect{g}_I(\omega,\theta)]$，展开后写作与维纳滤波同构的实二次型：
+\begin{equation}
+  J_{\mathrm{LS}}(\vect{w}) = \vect{w}\T\mat{Q}_{\mathrm{LS}}\vect{w} - 2\vect{w}\T\vect{a} + d_{\mathrm{LS}},
+\end{equation}
+其中 $\mat{Q}_{\mathrm{LS}}$ 为实对称矩阵（积分后通常非奇异）：
+\begin{align}
+  \mat{Q}_{\mathrm{LS}} &= \int_{\Theta}\int_{\Omega} F(\omega,\theta)\mat{G}_R(\omega,\theta)\dd\omega\dd\theta, \\
+  \vect{a} &= \int_{\Theta}\int_{\Omega} F(\omega,\theta)\bigl[D_R(\omega,\theta)\vect{g}_R(\omega,\theta) + D_I(\omega,\theta)\vect{g}_I(\omega,\theta)\bigr]\dd\omega\dd\theta, \\
+  d_{\mathrm{LS}} &= \int_{\Theta}\int_{\Omega} F(\omega,\theta)\abs{D(\omega,\theta)}^2\dd\omega\dd\theta.
+\end{align}
+求导置零得无约束解 $\vect{w}_{\mathrm{LS}} = \mat{Q}_{\mathrm{LS}}^{-1}\vect{a}$。若施加 $L$ 个线性约束 $\mat{C}\vect{w} = \vect{f}$，类似窄带 CLS 用拉格朗日乘子法求得
+\begin{equation}
+  \vect{w}_{\mathrm{CLS}} = \mat{Q}_{\mathrm{LS}}^{-1}\vect{a}
+  - \mat{Q}_{\mathrm{LS}}^{-1}\mat{C}\T\bigl(\mat{C}\mat{Q}_{\mathrm{LS}}^{-1}\mat{C}\T\bigr)^{-1}\!\left(\mat{C}\mat{Q}_{\mathrm{LS}}^{-1}\vect{a} - \vect{f}\right).
+\end{equation}
+\begin{remark}[实权值约束拆分与 $0^\circ$ 法向约束特例]
+  宽带频域响应约束 $\mat{C}\vect{w}=\vect{f}$ 本身一般是复数方程。为严格保证解出实系数 $\vect{w}\in\RR^{MK}$，将复约束拆分为实部与虚部两组实方程 $\mat{C}_R\vect{w}=\vect{f}_r$、$\mat{C}_I\vect{w}=\vect{f}_i$，拼接成 $2L$ 个实约束 $\hat{\mat{C}}\vect{w}=\hat{\vect{f}}$ 求解即可。特别地，当约束方向为法向 $\theta=0^\circ$（各阵元无时延差）且要求全频带单位冲激无失真响应时，约束可直接写成时域实方程：
+  \begin{equation*}
+    \underbrace{[\mat{I}_K,\,\mat{I}_K,\,\dots,\,\mat{I}_K]}_{K\times MK}\,\vect{w} = [1,\,0,\,\dots,\,0]\T
+    \iff \sum_{m=0}^{M-1} w_{m,k} = \delta(k).
+  \end{equation*}
+\end{remark}
+
+\paragraph{3. 宽带 LCMV 与宽带特征滤波器（Eigenfilter 1--3）}
+令各向同性频空积分矩阵 $\mat{Q} = \int_\Theta\int_\Omega \mat{G}_R(\omega,\theta)\dd\omega\dd\theta$，将窄带框架平移至实权值宽带积分形式，得如下四种方案：
+\begin{itemize}
+  \item \textbf{宽带 LCMV}（仍含各向同性假设）：优化问题为 $\min_{\vect{w}}\vect{w}\T\mat{Q}\vect{w}$ s.t.\ $\mat{C}\vect{w}=\vect{f}$，闭式解为
+  \begin{equation*}
+    \vect{w}_{\mathrm{LCMV}} = \mat{Q}^{-1}\mat{C}\T(\mat{C}\mat{Q}^{-1}\mat{C}\T)^{-1}\vect{f}.
+  \end{equation*}
+  \item \textbf{宽带 Eigenfilter 1}：最小化相对参考频点与方向 $(\omega_r,\theta_r)$ 的偏差 $\vect{w}\T\mat{Q}_{\mathrm{eig1}}\vect{w}$，其中
+  \begin{equation*}
+    \mat{Q}_{\mathrm{eig1}} = \int_{\Theta}\int_{\Omega} \Real\!\Bigl\{\bigl[\vect{g}(\omega,\theta)-\kappa(\omega,\theta)\vect{g}(\omega_r,\theta_r)\bigr]\bigl[\vect{g}(\omega,\theta)-\kappa(\omega,\theta)\vect{g}(\omega_r,\theta_r)\bigr]\Herm\Bigr\}\dd\omega\dd\theta.
+  \end{equation*}
+  约束可有三种选取：（i）权值归一 $\vect{w}\T\vect{w}=1 \implies \mat{Q}_{\mathrm{eig1}}$ 最小特征向量；（ii）各向同性总功率归一 $\iint\abs{H}^2\dd\omega\dd\theta = \vect{w}\T\mat{Q}\vect{w}=1 \implies (\mat{Q}_{\mathrm{eig1}},\mat{Q})$ 最小广义特征向量；（iii）线性约束 $\mat{C}\vect{w}=\vect{f} \implies$ 解形同 LCMV（$\mat{Q}$ 换为 $\mat{Q}_{\mathrm{eig1}}$）。
+  \item \textbf{宽带 Eigenfilter 2}：最大化通带与阻带功率比
+  \begin{equation}
+    J_{\mathrm{ME}}(\vect{w}) = \frac{\int_{\Theta_p}\int_{\Omega_p}\abs{H(\omega,\theta)}^2\dd\omega\dd\theta}{\int_{\Theta_s}\int_{\Omega_s}\abs{H(\omega,\theta)}^2\dd\omega\dd\theta}
+    = \frac{\vect{w}\T\mat{Q}_p\vect{w}}{\vect{w}\T\mat{Q}_s\vect{w}},
+  \end{equation}
+  解为 $(\mat{Q}_p,\mat{Q}_s)$ 最大广义特征值对应的广义特征向量。
+  \begin{remark}[Eigenfilter 2 的频响失真及改进]
+    该方法求出的波束往往呈现\textbf{低频增益偏低、高频增益偏高}的特征，造成输出信号频谱失真。物理原因在于阵列在低频本身指向性较差，而 $J_{\mathrm{ME}}(\vect{w})$ 同时对全频带做各向同性总功率积分，优化器为了拉大通阻带整体比值，会刻意压低低频增益、把能量集中到指向性更锐利的高频段。常用改进手段有三：（1）在波束输出端加信道均衡滤波器；（2）在优化目标积分中对频率 $\omega$ 引入加权因子；（3）直接施加线性约束 $\mat{C}\vect{w}=\vect{f}$ 锚定通带各频点响应。
+  \end{remark}
+  \item \textbf{宽带 Eigenfilter 3（TLS）}：优化目标为
+  \begin{equation}
+    J_{\mathrm{TLS}}(\vect{w}) = \frac{J_{\mathrm{LS}}(\vect{w})}{\vect{w}\T\mat{Q}\vect{w} + 1}
+    = \frac{\hat{\vect{w}}\T\mat{Q}_{\mathrm{TLS}}\hat{\vect{w}}}{\hat{\vect{w}}\T\hat{\mat{Q}}\hat{\vect{w}}},
+  \end{equation}
+  其中分母中的 $\mat{Q}$ 可类比为对 $\vect{w}$ 逐元素“距离”的声学加权，增广矩阵为 $\hat{\vect{w}}=[\vect{w}\T,-1]\T$、$\mat{Q}_{\mathrm{TLS}}=\begin{bmatrix}\mat{Q}_{\mathrm{LS}} & \vect{a}\\\vect{a}\T & d_{\mathrm{LS}}\end{bmatrix}$、$\hat{\mat{Q}}=\begin{bmatrix}\mat{Q} & \vect{0}\\\vect{0}\T & 1\end{bmatrix}$。解 $\hat{\vect{w}}$ 为 $(\mat{Q}_{\mathrm{TLS}},\hat{\mat{Q}})$ 最小广义特征向量，归 $-1$ 化得 $\vect{w}_{\mathrm{eig3}} = -\hat{\vect{w}}(0:MK-1)/\hat{\vect{w}}(MK)$。
+\end{itemize}
+
+% ----------------------------------------------------------------------------
+\section{自适应波束形成：Frost 算法与广义旁瓣相消器（GSC）}
+
+前述宽带静态 LCMV 隐含了各阵元接收信号功率与频率、角度无关的强假设。若针对真实非均匀、时变声场直接最小化阵列输出均方功率（$\mat{R}_x = \E[\vect{x}(n)\vect{x}\T(n)] \in \RR^{MK\times MK}$ 同时刻画输入信号的时间与空间相关性）：
+\begin{equation}
+  \min_{\vect{w}} \E[y^2(n)] = \min_{\vect{w}} \vect{w}\T\mat{R}_x\vect{w}, \qquad \text{s.t.}\quad \mat{C}\vect{w} = \vect{f},
+  \label{eq:adapt-lcmv}
+\end{equation}
+其理论解为 $\vect{w}_o = \mat{R}_x^{-1}\mat{C}\T(\mat{C}\mat{R}_x^{-1}\mat{C}\T)^{-1}\vect{f}$。但实时统计与求逆 $MK\times MK$ 矩阵 $\mat{R}_x$ 开销巨大且声场时变，因此需要自适应迭代求解。下面介绍两种经典实现架构。
+
+\subsection{Frost 自适应波束形成器}
+
+对式~\eqref{eq:adapt-lcmv} 构造拉格朗日函数 $J(\vect{w}) = \vect{w}\T\mat{R}_x\vect{w} + 2\bvec{\lambda}\T(\mat{C}\vect{w}-\vect{f})$，沿负梯度做一步更新：
+\begin{equation}
+  \vect{w}(n+1) = \vect{w}(n) - \frac{\mu}{2}\nabla_{\vect{w}}J\bigl(\vect{w}(n)\bigr) = \vect{w}(n) - \mu\mat{R}_x\vect{w}(n) - \mu\mat{C}\T\bvec{\lambda}.
+\end{equation}
+强制更新后的权值 $\vect{w}(n+1)$ 严格满足约束 $\mat{C}\vect{w}(n+1) = \vect{f}$。上式两边左乘 $\mat{C}$（注意\textbf{不把当前步的 $\mat{C}\vect{w}(n)$ 直接代换为 $\vect{f}$}，从而保留自动纠偏机制以防有限字长舍入误差累积）：
+\begin{equation}
+  \vect{f} = \mat{C}\vect{w}(n) - \mu\mat{C}\mat{R}_x\vect{w}(n) - \mu\mat{C}\mat{C}\T\bvec{\lambda}
+  \implies \mu\bvec{\lambda} = (\mat{C}\mat{C}\T)^{-1}\bigl[\mat{C}\vect{w}(n) - \mu\mat{C}\mat{R}_x\vect{w}(n) - \vect{f}\bigr].
+\end{equation}
+将 $\mu\bvec{\lambda}$ 回代更新式并整理得约束梯度下降公式：
+\begin{equation}
+  \vect{w}(n+1) = \underbrace{\bigl[\mat{I} - \mat{C}\T(\mat{C}\mat{C}\T)^{-1}\mat{C}\bigr]}_{\mat{P}\text{（向约束零空间投影）}}\bigl[\vect{w}(n) - \mu\mat{R}_x\vect{w}(n)\bigr] + \underbrace{\mat{C}\T(\mat{C}\mat{C}\T)^{-1}\vect{f}}_{\vect{w}_q}.
+\end{equation}
+仿照 LMS 用瞬时估计 $\mat{R}_x \approx \vect{x}(n)\vect{x}\T(n)$（故 $\mat{R}_x\vect{w}(n) \approx y(n)\vect{x}(n)$）替代，即得著名的 \textbf{Frost 波束形成器}更新公式：
+\begin{equation}
+  \vect{w}(n+1) = \bigl[\mat{I} - \mat{C}\T(\mat{C}\mat{C}\T)^{-1}\mat{C}\bigr]\bigl[\vect{w}(n) - \mu\, y(n)\vect{x}(n)\bigr] + \mat{C}\T(\mat{C}\mat{C}\T)^{-1}\vect{f}.
+\end{equation}
+
+\subsection{广义旁瓣相消器（GSC）}
+
+Frost 算法在每一步都需要做投影运算来维持约束；\textbf{广义旁瓣相消器（Generalized Sidelobe Canceller, GSC）}则从仿射子空间分解的角度，直接将带约束的 LCMV 问题降维转化为无约束的自适应滤波问题，在现代阵列波束形成中应用极为广泛。
+
+\begin{derivproof}[GSC 的仿射空间分解与 LMS 等价性]
+  设 $\vect{w}\in\RR^{MK}$，约束矩阵 $\mat{C}\in\RR^{L\times MK}$（行满秩，$L$ 为实约束个数，课件中亦记为 $J$），约束向量 $\vect{f}\in\RR^L$（一般地，$\mat{C}$ 的各行对应期望方向的导向约束）。
+
+  欠定约束方程 $\mat{C}\vect{w} = \vect{f}$ 的所有可行解构成 $\RR^{MK}$ 中一个 $(MK-L)$ 维\textbf{仿射空间}：
+  \begin{enumerate}
+    \item 该方程组的最小 $L_2$ 范数特解（伪逆解）为
+    \begin{equation}
+      \vect{w}_q = \mat{C}\pinv\vect{f} = \mat{C}\T(\mat{C}\mat{C}\T)^{-1}\vect{f}.
+    \end{equation}
+    \item 构造 $(MK-L)\times MK$ 维行满秩矩阵 $\mat{C}_a$，使其行空间与 $\mat{C}$ 的行空间正交，即满足
+    \begin{equation}
+      \mat{C}\mat{C}_a\T = \mat{0}.
+    \end{equation}
+    于是 $\mat{C}_a$ 的行向量恰好构成平移至原点的 $(MK-L)$ 维齐次零空间的一组基，且 $\vect{w}_q$ 与 $\mat{C}_a$ 的行空间严格正交（$\mat{C}_a\vect{w}_q = \vect{0}$）。
+  \end{enumerate}
+  依据线性方程组“特解加齐次通解”结构，任意满足约束的权值向量均可唯一参数化为
+  \begin{equation}
+    \vect{w} = \vect{w}_q - \mat{C}_a\T\vect{w}_a, \qquad \vect{w}_a \in \RR^{MK-L}.
+  \end{equation}
+  代入 LCMV 优化目标，原 $MK$ 维带约束问题无损降维为 $(MK-L)$ 维\textbf{无约束优化问题}：
+  \begin{equation}
+    \min_{\vect{w}_a} \E\!\left[\abs{\vect{w}_q\T\vect{x}(n) - \vect{w}_a\T\bigl(\mat{C}_a\vect{x}(n)\bigr)}^2\right].
+  \end{equation}
+\end{derivproof}
+
+\paragraph{物理机制与结构框图}
+观察上下两条支路的物理含义（如图~\ref{fig:gsc}）：将输入信号 $\vect{x}(n)$ 视为来自期望方向与非期望干扰/噪声方向的导向向量线性组合。上支路\textbf{固定波束（Fixed Beamformer, FBF）} $\vect{w}_q$ 满足 $\mat{C}\vect{w}_q=\vect{f}$，保证期望方向信号按约束无失真通过，同时夹带了一部分旁瓣干扰；下支路\textbf{阻塞矩阵（Blocking Matrix, BM）} $\mat{C}_a$ 因满足 $\mat{C}\mat{C}_a\T=\mat{0}$，其各行与期望导向向量正交，从而彻底\textbf{阻断期望信号}，输出的 $\vect{x}'(n)=\mat{C}_a\vect{x}(n)$ 仅包含非期望干扰与噪声参考分量。
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/fig_ch5_gsc}
+  \caption{广义旁瓣相消器（GSC）结构框图与 LMS 自适应更新回路}
+  \label{fig:gsc}
+\end{figure}
+
+令 $d(n) = \vect{w}_q\T\vect{x}(n)$、$\vect{x}'(n) = \mat{C}_a\vect{x}(n)$，残差输出 $e(n) = d(n) - \vect{w}_a\T\vect{x}'(n)$，则下支路权值 $\vect{w}_a$ 的优化完全等价于第~\ref{ch:wiener} 章的标准 LMS 系统辨识问题，构成一个\textbf{自适应干扰抵消器（Adaptive Interference Canceller, AIC）}：
+\begin{equation}
+  \vect{w}_a(n+1) = \vect{w}_a(n) + \mu\, e(n)\,\mat{C}_a\vect{x}(n).
+\end{equation}
+它在固定波束严格保护期望信号不受损的前提下，自适应地调整与约束正交的 $\vect{w}_a$，从上支路中最大限度地相消来自旁瓣方向的噪声与干扰。

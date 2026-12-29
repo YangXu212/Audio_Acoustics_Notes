@@ -1,0 +1,82 @@
+% ============================================================================
+% main.tex —— 南京大学《音频声学》课程笔记（卢晶 2024）
+% 基于个人手写课堂笔记与 2024 年课程课件整理排版
+% 编译方式：在项目根目录使用 XeLaTeX，重复编译至目录和交叉引用稳定
+% ============================================================================
+% Fandol 使用默认 OpenType 脚本，不强制请求 CJK 脚本标签。
+\AddToHook{package/xeCJK/after}{\defaultCJKfontfeatures{}}
+\documentclass[11pt, oneside, a4paper, UTF8, scheme=chinese, fontset=fandol]{ctexbook}
+
+\input{preamble}
+\hypersetup{
+  pdftitle={音频声学课程笔记},
+  pdfauthor={Yang Xu},
+  pdfsubject={南京大学 2024 年春季学期 · 个人课堂笔记},
+  pdfkeywords={音频声学, 信号处理, 自适应滤波, 传声器阵列, 波束形成, 声源定位},
+  bookmarksopen=true, bookmarksopenlevel=0,
+  pdfdisplaydoctitle=true
+}
+
+\begin{document}
+
+% -------------------- 封面 --------------------
+\begin{titlepage}
+  \thispagestyle{empty}
+  \pagenumbering{Alph}
+  \vspace*{1.5cm}
+  \noindent\input{figures/cover}\par
+  \vspace{1.6cm}
+
+  \noindent\begin{tabular}{@{}>{\heiti\color{inkblue}}l@{\hspace{1.8em}}l@{}}
+    笔记整理 & Yang Xu \quad\href{https://github.com/YangXu212/Audio_Acoustics_Notes}{\small\texttt{github.com/YangXu212/Audio\_Acoustics\_Notes}}\\[5pt]
+    授课教师 & 卢晶（南京大学声学研究所）\\[5pt]
+    整理依据 & 个人课堂手写笔记与课程课件（AudioAcoustics 2024）\\[5pt]
+    主要参考 & Tashev (2009), Farhang-Boroujeny (2013), Murphy (2022)
+  \end{tabular}\par
+
+  \vspace{1.2cm}
+  \noindent{\heiti\color{inkblue} 关于这份笔记}\par
+  \noindent 这份笔记整理自我在大三下学期修读《音频声学》时的课堂记录。
+  我保留了板书中的推导步骤和随堂注记，并结合课件核对公式、定理条件与框图。
+  球阵列平面波分解、刚性球散射定位等课堂未详讲的内容，在第 6 章末单独列出。
+
+  \vfill
+
+  \begin{noteframe}
+    \small
+    \noindent{\heiti\color{inkblue} 符号约定}\par\vspace{3pt}
+    \begin{itemize}
+      \item 标量用斜体 $x, a$，列向量用粗正体小写 $\vect{x}, \vect{w}$，矩阵用粗正体大写 $\mat{R}, \mat{G}, \mat{C}$。
+        $\mat{A}\T$、$\mat{A}^*$、$\mat{A}\Herm$ 分别表示转置、复共轭与共轭转置。
+      \item 第 0--4 章用 $j$ 表示虚数单位。第 5--6 章为避免与求和指标混用，改记为 $i$，其中第 6 章的 TDOA 一节仍用 $j$。
+      \item 向量与矩阵求导采用分母布局，对列向量 $\vect{w}$ 求标量函数的导数得到同维列向量。复变量优化默认使用 Wirtinger 偏导 $\partial/\partial\vect{w}^*$。
+    \end{itemize}
+  \end{noteframe}
+  \vspace{0.55cm}
+  \noindent{\footnotesize\color{inkgray}封面图根据第 5 章的等权均匀线阵模型绘制。幅度以正前方响应为基准，径向每格为 $10\,\mathrm{dB}$。}\par
+\end{titlepage}
+
+% -------------------- 目录 --------------------
+\frontmatter
+\pagenumbering{Roman}
+\begingroup
+  \pagestyle{plain}
+  \pdfbookmark[0]{目录}{contents}
+  \tableofcontents
+  \clearpage
+\endgroup
+
+% -------------------- 正文（从第 0 章开始，与手写笔记 Ch0--Ch6 对应） --------------------
+\mainmatter
+\pagenumbering{arabic}
+\setcounter{chapter}{-1}
+
+\input{chapters/ch00_intro}
+\input{chapters/ch01_transforms}
+\input{chapters/ch02_psd}
+\input{chapters/ch03_timefreq}
+\input{chapters/ch04_wiener_adapt}
+\input{chapters/ch05_array_beam}
+\input{chapters/ch06_localization}
+
+\end{document}

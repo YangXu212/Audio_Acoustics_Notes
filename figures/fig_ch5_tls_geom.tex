@@ -1,0 +1,37 @@
+% fig_ch5_tls_geom.tex —— 普通最小二乘（LS）与全面最小二乘（TLS）几何对比
+\begin{tikzpicture}[font=\footnotesize, >=Stealth]
+  % 左图：LS 最小化纵轴距离平方和
+  \begin{scope}[shift={(0,0)}]
+    \draw[->, line width=0.75pt] (-0.3, 0) -- (4.2, 0) node[right] {$g$};
+    \draw[->, line width=0.75pt] (0, -0.3) -- (0, 3.2) node[above] {$p$};
+    % 拟合直线 p = w g (斜率 0.65)
+    \draw[line width=1.0pt, draw=inkblue] (0,0) -- (3.85, 2.50) node[right, text=inkblue] {$p = wg$};
+    % 目标点与竖直误差线
+    \foreach \x/\y in {0.9/1.15, 1.7/0.75, 2.5/2.25, 3.3/1.65} {
+      \pgfmathsetmacro{\yfit}{0.65*\x}
+      \draw[dashed, line width=0.8pt, draw=inkred] (\x, \y) -- (\x, \yfit);
+      \fill[black] (\x, \y) circle (1.8pt);
+      \fill[inkblue] (\x, \yfit) circle (1.3pt);
+    }
+    \node[anchor=east, text=inkred] at (2.42, 1.98) {$\abs{p_i - p_{0,i}}$};
+    \node[font=\small\heiti] at (2.0, -0.85) {(a) 普通最小二乘（最小化纵轴间距）};
+  \end{scope}
+
+  % 右图：TLS 最小化垂直距离平方和
+  \begin{scope}[shift={(6.4,0)}]
+    \draw[->, line width=0.75pt] (-0.3, 0) -- (4.2, 0) node[right] {$g$};
+    \draw[->, line width=0.75pt] (0, -0.3) -- (0, 3.2) node[above] {$p$};
+    % 拟合直线 p = w g (斜率 w=0.65, 方向向量 (1, 0.65), 模平方 1.4225)
+    \draw[line width=1.0pt, draw=inkblue] (0,0) -- (3.85, 2.50) node[right, text=inkblue] {$p = wg$};
+    \foreach \x/\y in {0.9/1.15, 1.7/0.75, 2.5/2.25, 3.3/1.65} {
+      \pgfmathsetmacro{\t}{(\x + 0.65*\y)/1.4225}
+      \pgfmathsetmacro{\xp}{\t}
+      \pgfmathsetmacro{\yp}{0.65*\t}
+      \draw[dashed, line width=0.8pt, draw=inkred] (\x, \y) -- (\xp, \yp);
+      \fill[black] (\x, \y) circle (1.8pt);
+      \fill[inkblue] (\xp, \yp) circle (1.3pt);
+    }
+    \node[anchor=south east, text=inkred] at (2.42, 2.28) {垂直距离};
+    \node[font=\small\heiti] at (2.0, -0.85) {(b) 全面最小二乘（最小化正交垂距）};
+  \end{scope}
+\end{tikzpicture}

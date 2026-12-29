@@ -1,0 +1,32 @@
+% fig_ch4_ls_proj.tex —— 线性最小二乘解的空间正交投影几何解释
+\begin{tikzpicture}[font=\small, >=Stealth]
+  % 倾斜列空间平面 span(X)
+  \fill[notebg] (0,0) -- (5.6,0) -- (7.0,2.15) -- (1.4,2.15) -- cycle;
+  \draw[draw=inkblue!70, line width=0.8pt] (0,0) -- (5.6,0) -- (7.0,2.15) -- (1.4,2.15) -- cycle;
+  \node[font=\footnotesize, text=inkblue] at (5.45, 0.35) {$\spn(\mat{X})$};
+
+  % 公共原点
+  \coordinate (O)  at (1.55, 0.65);
+  \coordinate (x1) at (3.10, 1.72);
+  \coordinate (x2) at (4.45, 0.45);
+  \coordinate (Xw) at (4.55, 1.32);
+  \coordinate (d)  at (4.55, 3.65);
+
+  % 平面内基向量与投影向量
+  \draw[->, line width=0.8pt, draw=black!75] (O) -- (x1) node[below right=-1pt and 1pt, font=\footnotesize] {$\vect{x}_1$};
+  \draw[->, line width=0.8pt, draw=black!75] (O) -- (x2) node[below=2pt, font=\footnotesize] {$\vect{x}_2$};
+  \draw[->, line width=1.0pt, draw=inkblue] (O) -- (Xw) node[right=4pt, text=inkblue] {$\mat{X}\hat{\vect{w}}$};
+
+  % 观测向量 d 与正交误差向量 e
+  \draw[->, line width=1.0pt, draw=black] (O) -- (d) node[pos=0.58, above left=2pt] {$\vect{d}$};
+  \draw[->, dashed, line width=0.9pt, draw=inkred] (Xw) -- (d) node[midway, right=4pt, text=inkred] {$\vect{e} = \vect{d} - \mat{X}\hat{\vect{w}}$};
+
+  % 直角标记
+  \draw[line width=0.6pt, draw=inkred] ($(Xw)+(0,0.22)$) -- ($(Xw)+(-0.22,0.17)$) -- ($(Xw)+(-0.22,-0.05)$);
+
+  % 说明注记
+  \node[font=\footnotesize, text=inkgray, align=left, anchor=west] at (7.35, 2.2)
+    {最优条件：$\vect{e} \perp \spn(\mat{X})$\\[3pt]
+     $\mat{X}\T(\vect{d} - \mat{X}\hat{\vect{w}}) = \vect{0}$\\[3pt]
+     $\hat{\vect{w}} = (\mat{X}\T\mat{X})^{-1}\mat{X}\T\vect{d}$};
+\end{tikzpicture}

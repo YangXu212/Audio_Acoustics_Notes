@@ -1,0 +1,55 @@
+% fig_ch4_sysid_denoise.tex —— 维纳滤波两大典型应用场景框图：(a) 系统辨识；(b) 噪声抑制
+\begin{tikzpicture}[
+  scale=0.88, transform shape,
+  font=\footnotesize,
+  blk/.style={draw=black!85, minimum width=2.2cm, minimum height=0.82cm, align=center, fill=notebg, line width=0.75pt},
+  dblk/.style={draw=black!75, dashed, minimum width=2.0cm, minimum height=0.62cm, align=center, fill=white, line width=0.65pt},
+  sum/.style={draw=black!85, circle, minimum size=0.58cm, inner sep=0pt, line width=0.75pt, fill=white},
+  arr/.style={->, >=Stealth, line width=0.75pt}
+]
+  % ---- (a) 系统辨识 ----
+  \begin{scope}[shift={(0,0)}]
+    \coordinate (inA) at (0, 0);
+    \coordinate (spA) at (1.15, 0);
+    \node[blk]  (unk) at (3.2, 0)    {未知系统};
+    \node[blk]  (mod) at (3.2, -1.65){匹配模型 $\vect{w}$};
+    \node[dblk] (id)  at (3.2, -2.95){辨识准则 (LS)};
+    \node[sum]  (sA)  at (6.3, 0)    {$+$};
+    \coordinate (outA) at (7.6, 0);
+
+    \draw[arr] (inA) -- (unk.west) node[pos=0.45, above=3pt] {输入 $x(n)$};
+    \fill (spA) circle (1.4pt);
+    \draw[arr] (spA) |- (mod.west);
+    \draw[arr] (unk.east) -- (sA.west)
+      node[pos=0.45, above=3pt] {期望 $d(n)$}
+      node[pos=0.88, below=2pt, font=\scriptsize] {$+$};
+    \draw[arr] (mod.east) -| (sA.south)
+      node[pos=0.25, above=2pt] {输出 $y(n)$}
+      node[pos=0.90, right=3pt, font=\scriptsize] {$-$};
+    \draw[arr] (sA.east) -- (outA) node[midway, above=3pt] {$e(n)$};
+    \draw[arr, dashed] (id.north) -- (mod.south);
+
+    \node[font=\small\heiti] at (3.8, -3.75) {(a) 系统辨识（System Identification）};
+  \end{scope}
+
+  % ---- (b) 噪声抑制 ----
+  \begin{scope}[shift={(8.8, -0.75)}]
+    \coordinate (inB) at (0, 0);
+    \node[blk] (flt) at (2.75, 0) {维纳滤波器\\[-2pt]$\vect{w}$};
+    \node[sum] (sB)  at (5.85, 0) {$+$};
+    \coordinate (dB) at (5.85, 1.55);
+    \coordinate (outB) at (7.45, 0);
+
+    \draw[arr] (inB) -- (flt.west) node[midway, above=3pt] {含噪 $x(n)$};
+    \draw[arr] (flt.east) -- (sB.west)
+      node[pos=0.45, above=3pt] {抑噪 $y(n)$}
+      node[pos=0.88, below=2pt, font=\scriptsize] {$-$};
+    \draw[arr] (dB) -- (sB.north)
+      node[midway, right=3pt] {期望 $d(n)$}
+      node[pos=0.82, left=3pt, font=\scriptsize] {$+$};
+    \draw[arr] (sB.east) -- (outB) node[midway, above=3pt] {残差 $e(n)$};
+    \node[font=\scriptsize, text=inkgray] at (1.8, -0.95) {$x(n) = d(n) + u(n)$};
+
+    \node[font=\small\heiti] at (3.7, -3.0) {(b) 噪声抑制（Noise Suppression）};
+  \end{scope}
+\end{tikzpicture}

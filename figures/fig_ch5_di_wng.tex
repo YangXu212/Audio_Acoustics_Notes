@@ -1,0 +1,107 @@
+% fig_ch5_di_wng.tex —— d=5cm, M=5 端射（Endfire）均匀线阵的 DI 与 WNG 随频率变化对比
+\pgfplotstableread{
+f       di_ds   di_sd   wng_ds  wng_sd
+0       1.0000  25.0000 5.0000  0.00000
+100     1.0225  24.9831 5.0000  0.00000
+200     1.0918  24.9322 5.0000  0.00000
+300     1.2123  24.8473 5.0000  0.00000
+400     1.3896  24.7283 5.0000  0.00000
+500     1.6257  24.5750 5.0000  0.00001
+600     1.9123  24.3872 5.0000  0.00005
+700     2.2268  24.1646 5.0000  0.00016
+800     2.5374  23.9069 5.0000  0.00047
+900     2.8211  23.6137 5.0000  0.00120
+1000    3.0778  23.2845 5.0000  0.00276
+1100    3.3261  22.9190 5.0000  0.00587
+1200    3.5872  22.5165 5.0000  0.01164
+1300    3.8698  22.0765 5.0000  0.02181
+1400    4.1660  21.5984 5.0000  0.03888
+1500    4.4560  21.0816 5.0000  0.06632
+1600    4.7227  20.5253 5.0000  0.10880
+1700    4.9649  19.9288 5.0000  0.17230
+1800    5.1987  19.2916 5.0000  0.26414
+1900    5.4455  18.6130 5.0000  0.39283
+2000    5.7160  17.8924 5.0000  0.56760
+2100    6.0005  17.1295 5.0000  0.79751
+2200    6.2709  16.3242 5.0000  1.09011
+2300    6.4994  15.4769 5.0000  1.44953
+2400    6.6809  14.5887 5.0000  1.87414
+2500    6.8428  13.6616 5.0000  2.35424
+2600    7.0287  12.6989 5.0000  2.87032
+2700    7.2661  11.7060 5.0000  3.39299
+2800    7.5307  10.6912 5.0000  3.88562
+2900    7.7224  9.6665  5.0000  4.31019
+2950    7.7421  9.1553  5.0000  4.48682
+3000    7.6856  8.6484  5.0000  4.63603
+3100    7.3121  7.6598  5.0000  4.84912
+3200    6.6520  6.7293  5.0000  4.95851
+3300    5.8846  5.8914  5.0000  4.99524
+3430    5.0000  5.0000  5.0000  5.00000
+3500    4.6343  4.6346  5.0000  4.99958
+3600    4.2579  4.2667  5.0000  4.98743
+3700    4.0363  4.0750  5.0000  4.94063
+3800    3.9413  4.0301  5.0000  4.86696
+3900    3.9416  4.0829  5.0000  4.80615
+4000    4.0047  4.1803  5.0000  4.78426
+}\diwngtable
+
+\begin{tikzpicture}
+  % 左图：DI 随频率变化
+  \begin{axis}[
+    name=ax1,
+    width=0.47\textwidth,
+    height=5.6cm,
+    xlabel={频率 $f$ (Hz)},
+    ylabel={指向性因子 $\mathrm{DI}$},
+    xmin=0, xmax=4000,
+    ymin=0, ymax=26.5,
+    xtick={0,1000,2000,3000,4000},
+    ytick={0,5,10,15,20,25},
+    grid=both,
+    grid style={line width=0.25pt, draw=gray!25},
+    legend pos=north east,
+    legend style={font=\scriptsize, draw=gray!50, fill=white},
+    label style={font=\footnotesize},
+    tick label style={font=\scriptsize},
+    title={(a) 指向性因子 $\mathrm{DI}(\omega)$},
+    title style={font=\footnotesize\heiti}
+  ]
+    \addplot[color=inkblue, line width=1.1pt] table[x=f, y=di_ds] {\diwngtable};
+    \addlegendentry{DS}
+    \addplot[color=inkred, line width=1.1pt] table[x=f, y=di_sd] {\diwngtable};
+    \addlegendentry{Superdirective}
+    \draw[dashed, draw=inkgray, line width=0.55pt] (axis cs:3430,0) -- (axis cs:3430,5);
+    \node[font=\tiny, text=inkgray, anchor=south west, fill=white, inner sep=1pt] at (axis cs:1550,2.2) {$kd=\pi$ 时 $\bmat{\Gamma}_{\mathrm{diffuse}}=\mat{I}$};
+    \draw[->, >=Stealth, draw=inkgray, line width=0.45pt] (axis cs:2980,3.6) -- (axis cs:3410,4.9);
+  \end{axis}
+
+  % 右图：WNG 随频率变化
+  \begin{axis}[
+    at={($(ax1.east)+(1.35cm,0)$)},
+    anchor=west,
+    width=0.47\textwidth,
+    height=5.6cm,
+    xlabel={频率 $f$ (Hz)},
+    ylabel={白噪声增益 $\mathrm{WNG}$},
+    xmin=0, xmax=4000,
+    ymin=0, ymax=6.0,
+    xtick={0,1000,2000,3000,4000},
+    ytick={0,1,2,3,4,5,6},
+    grid=both,
+    grid style={line width=0.25pt, draw=gray!25},
+    legend pos=north west,
+    legend style={font=\scriptsize, draw=gray!50, fill=white},
+    label style={font=\footnotesize},
+    tick label style={font=\scriptsize},
+    title={(b) 白噪声增益 $\mathrm{WNG}(\omega)$},
+    title style={font=\footnotesize\heiti}
+  ]
+    \addplot[color=inkblue, line width=1.1pt] table[x=f, y=wng_ds] {\diwngtable};
+    \addlegendentry{DS ($\equiv M$)}
+    \addplot[color=inkred, line width=1.1pt] table[x=f, y=wng_sd] {\diwngtable};
+    \addlegendentry{Superdirective}
+    % 标出 WNG = 1 临界红虚线
+    \draw[dashed, draw=inkred!65, line width=0.6pt] (axis cs:0,1) -- (axis cs:4000,1);
+    \node[font=\tiny, text=inkred, anchor=south west] at (axis cs:180,1.05) {低频 $\mathrm{WNG}<1$（放大白噪）};
+  \end{axis}
+\end{tikzpicture}

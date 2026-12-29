@@ -1,0 +1,55 @@
+% fig_ch3_filterbank.tex —— 双通道最大抽取分析-综合滤波器组框图
+\begin{tikzpicture}[
+  scale=0.95, transform shape,
+  font=\small,
+  blk/.style={draw=black!85, minimum width=1.45cm, minimum height=0.72cm, align=center, fill=notebg, line width=0.75pt},
+  circ/.style={draw=black!85, circle, minimum size=0.68cm, inner sep=0pt, line width=0.75pt, fill=white},
+  arr/.style={->, >=Stealth, line width=0.75pt}
+]
+  % 输入与分叉点
+  \coordinate (xin) at (0, 0);
+  \coordinate (split) at (1.25, 0);
+
+  % 上支路 (通道 0)
+  \node[blk]  (H0)  at (2.75,  1.0) {$H_0(z)$};
+  \node[circ] (D0)  at (4.65,  1.0) {$2\!\downarrow$};
+  \node[circ] (U0)  at (7.05,  1.0) {$2\!\uparrow$};
+  \node[blk]  (F0)  at (8.95,  1.0) {$F_0(z)$};
+
+  % 下支路 (通道 1)
+  \node[blk]  (H1)  at (2.75, -1.0) {$H_1(z)$};
+  \node[circ] (D1)  at (4.65, -1.0) {$2\!\downarrow$};
+  \node[circ] (U1)  at (7.05, -1.0) {$2\!\uparrow$};
+  \node[blk]  (F1)  at (8.95, -1.0) {$F_1(z)$};
+
+  % 求和节点与输出
+  \node[circ] (sum) at (10.75, 0) {\large $+$};
+  \coordinate (xout) at (12.2, 0);
+
+  % 连线
+  \draw[line width=0.75pt] (xin) -- (split) node[midway, above=2pt] {$x(n)$};
+  \fill (split) circle (1.5pt);
+  \draw[arr] (split) |- (H0.west);
+  \draw[arr] (split) |- (H1.west);
+
+  \draw[arr] (H0.east) -- (D0.west) node[midway, above=2pt, font=\footnotesize] {$x_0(n)$};
+  \draw[arr] (D0.east) -- (U0.west) node[midway, above=2pt, font=\footnotesize] {$v_0(n)$};
+  \draw[arr] (U0.east) -- (F0.west) node[midway, above=2pt, font=\footnotesize] {$y_0(n)$};
+  \draw[arr] (F0.east) -- (10.75, 1.0) -- (sum.north);
+
+  \draw[arr] (H1.east) -- (D1.west) node[midway, above=2pt, font=\footnotesize] {$x_1(n)$};
+  \draw[arr] (D1.east) -- (U1.west) node[midway, above=2pt, font=\footnotesize] {$v_1(n)$};
+  \draw[arr] (U1.east) -- (F1.west) node[midway, above=2pt, font=\footnotesize] {$y_1(n)$};
+  \draw[arr] (F1.east) -- (10.75, -1.0) -- (sum.south);
+
+  \draw[arr] (sum.east) -- (xout) node[midway, above=2pt] {$\hat{x}(n)$};
+
+  % Analysis / Synthesis 虚线框标注（在 v_0/v_1 两侧留出充裕空白）
+  \draw[dashed, draw=inkblue!65, rounded corners=3pt, line width=0.6pt]
+    (1.80, -1.62) rectangle (5.25, 1.62);
+  \node[font=\footnotesize, text=inkblue] at (3.52, -1.90) {分析（Analysis）};
+
+  \draw[dashed, draw=inkblue!65, rounded corners=3pt, line width=0.6pt]
+    (6.45, -1.62) rectangle (11.30, 1.62);
+  \node[font=\footnotesize, text=inkblue] at (8.88, -1.90) {综合（Synthesis）};
+\end{tikzpicture}

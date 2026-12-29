@@ -1,0 +1,51 @@
+% fig_ch6_spherical_coord.tex —— 球坐标系 (r, \theta, \varphi) 几何定义
+\begin{tikzpicture}[font=\footnotesize, >=Stealth]
+  % 三维伪透视坐标轴
+  \coordinate (O) at (0,0);
+  \coordinate (X) at (-1.85, -1.35);
+  \coordinate (Y) at (3.6, 0);
+  \coordinate (Z) at (0, 3.4);
+
+  % 水平参考椭圆（xy 平面单位圆示意）
+  \draw[draw=inkgray!55, line width=0.6pt] (0,0) ellipse (2.6cm and 0.95cm);
+
+  % 坐标轴
+  \draw[->, line width=0.85pt] (O) -- (X) node[below left] {$x$};
+  \draw[->, line width=0.85pt] (O) -- (Y) node[right] {$y$};
+  \draw[->, line width=0.85pt] (O) -- (Z) node[above] {$z$};
+
+  % 空间点 P 与其在 xy 平面投影 Q
+  \coordinate (Q) at (1.55, -0.68);
+  \coordinate (P) at (1.55, 2.05);
+
+  % 辅助投影线
+  \draw[dashed, line width=0.65pt, draw=inkgray] (P) -- (Q);
+  \draw[dashed, line width=0.65pt, draw=inkgray] (O) -- (Q);
+  \draw[dashed, line width=0.65pt, draw=inkgray] (P) -- (0, 2.05) node[left, font=\scriptsize] {$z=r\cos\theta$};
+
+  % 径向矢量 r
+  \draw[->, line width=1.1pt, draw=inkblue] (O) -- (P)
+    node[pos=0.72, above left=0pt and 2pt, text=inkblue] {$\vect{r}$}
+    node[above right=1pt, text=black] {$P(r,\theta,\varphi)$};
+  \fill[inkblue] (P) circle (1.8pt);
+
+  % 极角 theta（z 轴与 r 的夹角）
+  \draw[line width=0.75pt, draw=inkred] (0, 0.95) arc (90:53:0.95);
+  \node[text=inkred] at (0.28, 1.12) {$\theta$};
+
+  % 方位角 phi（x 轴与投影 OQ 的夹角）
+  \draw[line width=0.75pt, draw=inkred] (-0.75, -0.55) to[out=-30, in=-165] (0.72, -0.32);
+  \node[text=inkred] at (-0.05, -0.78) {$\varphi$};
+
+  % 右侧坐标转换关系
+  \node[anchor=west, align=left, font=\footnotesize] at (4.15, 1.35)
+    {$\begin{aligned}
+        x &= r\sin\theta\cos\varphi \\
+        y &= r\sin\theta\sin\varphi \\
+        z &= r\cos\theta
+      \end{aligned}$\\[8pt]
+     $\begin{aligned}
+        \theta &\in [0,\,\pi] \\
+        \varphi &\in [0,\,2\pi)
+      \end{aligned}$};
+\end{tikzpicture}

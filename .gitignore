@@ -1,0 +1,20 @@
+# XeLaTeX and latexmk
+/main.pdf
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.synctex.gz(busy)
+*.xdv
+/build/
+
+# Local editor and OS files
+*.swp
+*~
+.DS_Store
+Thumbs.db

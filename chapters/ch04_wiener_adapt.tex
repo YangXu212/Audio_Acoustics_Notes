@@ -1,0 +1,333 @@
+% ============================================================================
+% ch04_wiener_adapt.tex —— 第 4 章 维纳滤波与自适应滤波
+% 对应手写笔记 P26--P34 及 Sec. 4 PPT
+% ============================================================================
+\chapter{维纳滤波与自适应滤波}
+\label{ch:wiener}
+
+维纳滤波（Wiener filtering）与自适应滤波（adaptive filtering）是以信号二阶统计特性（自相关与互相关）为基础的核心线性最优估计框架，广泛用于系统辨识、语音增强、声学回声消除（AEC）、有源噪声控制（ANC）与信道均衡。
+
+% ----------------------------------------------------------------------------
+\section{维纳滤波与最小二乘估计}
+
+\subsection{系统辨识场景与 Wiener--Hopf 方程}
+
+系统辨识（system identification）的目标是在给定模型族中寻找最优参数，使模型输出 $y(n)$ 在某种准则下最贴合未知系统的观测输出 $d(n)$（如图~\ref{fig:wiener-apps}(a)）。音频声学中对未知声学路径（如房间冲激响应）最常用 $N$ 抽头有限冲激响应（MA / FIR）模型拟合：
+\begin{equation}
+  \vect{w} = [w_0, w_1, \dots, w_{N-1}]\T, \qquad
+  \vect{x}(n) = [x(n), x(n-1), \dots, x(n-N+1)]\T, \qquad
+  y(n) = \vect{w}\T\vect{x}(n).
+\end{equation}
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/fig_ch4_sysid_denoise}
+  \caption{维纳滤波的两类典型应用场景：（a）系统辨识；（b）噪声抑制}
+  \label{fig:wiener-apps}
+\end{figure}
+
+采用最小均方误差（MSE / Least Squares）准则，构造代价函数：
+\begin{align}
+  J(\vect{w}) &= \E\!\left[(d(n) - y(n))^2\right] = \E\!\left[\bigl(d(n) - \vect{w}\T\vect{x}(n)\bigr)^2\right] \nonumber\\
+              &= \E[d^2(n)] - 2\vect{w}\T\E[\vect{x}(n)d(n)] + \vect{w}\T\E[\vect{x}(n)\vect{x}\T(n)]\vect{w} \nonumber\\
+              &= \sigma_d^2 - 2\vect{w}\T\vect{r}_{dx} + \vect{w}\T\mat{R}_x\vect{w},
+  \label{eq:wiener-cost}
+\end{align}
+其中 $\mat{R}_x = \E[\vect{x}(n)\vect{x}\T(n)]$ 为输入信号 $N\times N$ 实对称自相关矩阵，期望信号与输入信号的互相关向量为
+\begin{equation}
+  \vect{r}_{dx} = \E[d(n)\vect{x}(n)] = \bigl[R_{xd}(0),\, R_{xd}(1),\, \dots,\, R_{xd}(N-1)\bigr]\T.
+\end{equation}
+对 $\vect{w}$ 求梯度置零：
+\begin{equation}
+  \frac{\partial J(\vect{w})}{\partial\vect{w}} = -2\vect{r}_{dx} + 2\mat{R}_x\vect{w} = \vect{0}
+  \implies \mat{R}_x\vect{w}_o = \vect{r}_{dx}.
+  \label{eq:wiener-hopf}
+\end{equation}
+式~\eqref{eq:wiener-hopf} 即 \textbf{Wiener--Hopf 方程}。当 $\mat{R}_x$ 可逆时，最优维纳解为
+\begin{equation}
+  \vect{w}_o = \mat{R}_x^{-1}\vect{r}_{dx}.
+\end{equation}
+因平稳输入的 $\mat{R}_x$ 为实对称 Toeplitz 矩阵，该线性方程组可借助第~\ref{ch:psd} 章的 Levinson--Durbin 递推思路快速求解。
+
+\subsection{确定性线性最小二乘与正交投影几何}
+
+若不取数学期望，而是直接收集 $M$ 个时刻（$M > N$）的观测样本构成线性模型：
+\begin{equation}
+  \vect{d} = \mat{X}\vect{w} + \vect{e},
+\end{equation}
+其中 $\vect{d} = [d(n), d(n-1), \dots, d(n-M+1)]\T \in \RR^M$，$\vect{e} \in \RR^M$ 为残差，系数矩阵 $\mat{X} = [\vect{x}(n), \vect{x}(n-1), \dots, \vect{x}(n-M+1)]\T \in \RR^{M\times N}$。当 $\mat{X}$ 列满秩时，最小化误差平方和 $\min_{\vect{w}}\norm{\vect{e}}_2^2$ 的闭式解为
+\begin{equation}
+  \hat{\vect{w}} = (\mat{X}\T\mat{X})^{-1}\mat{X}\T\vect{d}.
+\end{equation}
+
+从统计意义上看，注意到
+\begin{equation}
+  \mat{X}\T\mat{X} = \sum_{i=0}^{M-1} \vect{x}(n-i)\vect{x}\T(n-i) \approx M\mat{R}_x, \qquad
+  \mat{X}\T\vect{d} = \sum_{i=0}^{M-1} d(n-i)\vect{x}(n-i) \approx M\vect{r}_{dx},
+\end{equation}
+公因子 $M$ 约去后，确定性最小二乘解实质上就是以时间平均替代统计平均的维纳解；当存在测量噪声时，观测样本数 $M$ 越大，噪声对参数估计的影响越小。
+
+从线性空间几何看（如图~\ref{fig:ls-proj}），$\mat{X}\vect{w}$ 位于 $\mat{X}$ 的列空间 $\spn(\mat{X})$ 内。误差向量 $\vect{e} = \vect{d} - \mat{X}\vect{w}$ 长度最小当且仅当 $\vect{e}$ 正交于 $\spn(\mat{X})$ 中的每一列基向量 $\vect{x}_i$（$i=1,\dots,N$），即
+\begin{equation}
+  \mat{X}\T\vect{e} = \mat{X}\T(\vect{d} - \mat{X}\hat{\vect{w}}) = \vect{0}
+  \implies \hat{\vect{w}} = (\mat{X}\T\mat{X})^{-1}\mat{X}\T\vect{d},
+\end{equation}
+此时 $\mat{X}\hat{\vect{w}}$ 正是 $\vect{d}$ 在列空间 $\spn(\mat{X})$ 上的正交投影。
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/fig_ch4_ls_proj}
+  \caption{线性最小二乘估计的列空间正交投影几何解释}
+  \label{fig:ls-proj}
+\end{figure}
+
+\subsection{奇异值分解（SVD）与最小范数伪逆解}
+
+当系数矩阵 $\mat{X}$ 不满秩（$\rank(\mat{X}) = K < N$）时，$\mat{X}\T\mat{X}$ 不可逆且最小二乘解不唯一。此时需借助\textbf{奇异值分解（Singular Value Decomposition, SVD）}求最小范数特解。
+
+\begin{derivproof}[实矩阵 SVD 的构造性推导]
+  设 $\mat{A}\in\RR^{M\times N}$ 且 $\rank(\mat{A}) = K$。实对称矩阵 $\mat{A}\T\mat{A}\in\RR^{N\times N}$ 半正定且秩为 $K$，故全部特征值非负，记 $K$ 个正特征值为 $\lambda_i = \sigma_i^2 > 0$（按降序排列 $\sigma_1\ge\dots\ge\sigma_K>0$），对应标准正交特征向量 $\vect{v}_i\in\RR^N$ 满足
+  \begin{equation*}
+    (\mat{A}\T\mat{A})\vect{v}_i = \sigma_i^2\vect{v}_i, \qquad \inner{\vect{v}_i}{\vect{v}_j} = \delta_{ij}, \qquad i=1,\dots,K.
+  \end{equation*}
+  两边左乘 $\mat{A}$ 得 $(\mat{A}\mat{A}\T)(\mat{A}\vect{v}_i) = \sigma_i^2(\mat{A}\vect{v}_i)$，说明 $\mat{A}\vect{v}_i$ 是 $\mat{A}\mat{A}\T\in\RR^{M\times M}$ 的特征向量。核算其模长：$\norm{\mat{A}\vect{v}_i}_2^2 = \vect{v}_i\T\mat{A}\T\mat{A}\vect{v}_i = \sigma_i^2$，因此定义归一化左奇异向量 $\vect{u}_i = \frac{1}{\sigma_i}\mat{A}\vect{v}_i\in\RR^M$，易证 $\inner{\vect{u}_i}{\vect{u}_j} = \delta_{ij}$ 且 $\mat{A}\vect{v}_i = \sigma_i\vect{u}_i$。写成矩阵块形式：
+  \begin{equation*}
+    \mat{A}\,[\vect{v}_1,\dots,\vect{v}_K] = [\vect{u}_1,\dots,\vect{u}_K]\,\diag(\sigma_1,\dots,\sigma_K).
+  \end{equation*}
+  为使两侧均为正交方阵，分别在 $\RR^N$ 与 $\RR^M$ 中补充正交基 $\vect{v}_{K+1},\dots,\vect{v}_N$（落在 $\nul(\mat{A})$ 内，满足 $\mat{A}\vect{v}_j = \vect{0}$）与 $\vect{u}_{K+1},\dots,\vect{u}_M$（落在 $\nul(\mat{A}\T)$ 内），构成正交矩阵 $\mat{V}\in\RR^{N\times N}$ 与 $\mat{U}\in\RR^{M\times M}$，以及准对角矩阵 $\bmat{\Sigma} = \begin{bmatrix}\mat{S} & \mat{0} \\ \mat{0} & \mat{0}\end{bmatrix}\in\RR^{M\times N}$（$\mat{S}=\diag(\sigma_1,\dots,\sigma_K)$）。于是 $\mat{A}\mat{V} = \mat{U}\bmat{\Sigma}$，右乘 $\mat{V}\T$ 即得 SVD：
+  \begin{equation}
+    \mat{A} = \mat{U}\bmat{\Sigma}\mat{V}\T.
+  \end{equation}
+\end{derivproof}
+
+现将 $\mat{X} = \mat{U}\bmat{\Sigma}\mat{V}\T$ 代入最小二乘目标。利用正交矩阵 $\mat{U}\T$ 保持欧氏距离不变的性质，并按秩 $K$ 对 $\mat{U}=[\mat{U}_1,\mat{U}_2]$（$\mat{U}_1\in\RR^{M\times K}$）与 $\mat{V}=[\mat{V}_1,\mat{V}_2]$（$\mat{V}_1\in\RR^{N\times K}$）分块：
+\begin{equation}
+  \norm{\vect{e}}_2^2
+  = \norm{\vect{d} - \mat{U}\bmat{\Sigma}\mat{V}\T\vect{w}}_2^2
+  = \norm{\mat{U}\T\vect{d} - \bmat{\Sigma}\mat{V}\T\vect{w}}_2^2
+  = \norm{
+      \begin{bmatrix}
+        \mat{U}_1\T\vect{d} - \mat{S}\mat{V}_1\T\vect{w} \\
+        \mat{U}_2\T\vect{d}
+      \end{bmatrix}
+    }_2^2.
+\end{equation}
+下半块 $\mat{U}_2\T\vect{d}$ 与 $\vect{w}$ 无关，故 $\norm{\vect{e}}_2^2$ 达到极小值当且仅当上半块为零，即
+\begin{equation}
+  \mat{V}_1\T\vect{w} = \mat{S}^{-1}\mat{U}_1\T\vect{d}.
+\end{equation}
+当 $K < N$ 时，该方程组仅有 $K$ 个方程而未知量有 $N$ 个，呈欠定状态、解不唯一。工程中选取\textbf{权值范数最小}的特解：
+\begin{equation}
+  \min_{\vect{w}} \norm{\vect{w}}_2^2, \qquad \text{s.t.}\quad \mat{V}_1\T\vect{w} = \mat{S}^{-1}\mat{U}_1\T\vect{d}.
+\end{equation}
+构造拉格朗日函数 $\xi = \vect{w}\T\vect{w} + \bvec{\lambda}\T(\mat{V}_1\T\vect{w} - \mat{S}^{-1}\mat{U}_1\T\vect{d})$，求导置零得 $2\vect{w} + \mat{V}_1\bvec{\lambda} = \vect{0} \implies \vect{w} = -\frac{1}{2}\mat{V}_1\bvec{\lambda}$。这表明最小范数解 $\vect{w}$ 必然完全位于 $\mat{V}_1$ 列空间内，即与 $\mat{V}_2$ 正交：$\mat{V}_2\T\vect{w} = \vect{0}$。将其与上式合并补成满维方程：
+\begin{equation}
+  \begin{bmatrix} \mat{V}_1\T \\ \mat{V}_2\T \end{bmatrix} \vect{w}
+  = \begin{bmatrix} \mat{S}^{-1} & \mat{0} \\ \mat{0} & \mat{0} \end{bmatrix}
+    \begin{bmatrix} \mat{U}_1\T \\ \mat{U}_2\T \end{bmatrix} \vect{d}.
+\end{equation}
+定义 $N\times M$ 矩阵 $\bmat{\Sigma}\pinv = \begin{bmatrix}\mat{S}^{-1} & \mat{0} \\ \mat{0} & \mat{0}\end{bmatrix}$ 与 Moore--Penrose \textbf{伪逆矩阵（pseudo-inverse）} $\mat{X}\pinv = \mat{V}\bmat{\Sigma}\pinv\mat{U}\T$，左乘 $\mat{V}$ 即得最小二乘最小范数特解：
+\begin{equation}
+  \hat{\vect{w}} = \mat{V}\bmat{\Sigma}\pinv\mat{U}\T\vect{d} = \mat{X}\pinv\vect{d} = \sum_{i=1}^{K} \sigma_i^{-1}\vect{v}_i\vect{u}_i\T\vect{d}.
+\end{equation}
+
+\begin{remark}[满秩情形下伪逆与解析逆的等价性]
+  当 $M > N$ 且列满秩（$K=N$）时，$\mat{X}\T\mat{X} = \mat{V}\bmat{\Sigma}\T\bmat{\Sigma}\mat{V}\T = \mat{V}\mat{S}^2\mat{V}\T$，代入即验证 $(\mat{X}\T\mat{X})^{-1}\mat{X}\T = \mat{V}\mat{S}^{-2}[\mat{S},\,\mat{0}]\mat{U}\T = \mat{V}\bmat{\Sigma}\pinv\mat{U}\T = \mat{X}\pinv$（称为左伪逆）。对称地，当 $M < N$ 且行满秩（$K=M$）时，伪逆退化为右伪逆 $\mat{X}\pinv = \mat{X}\T(\mat{X}\mat{X}\T)^{-1}$。注意，本质上是因为 $\bmat{\Sigma}$ 不可逆，只有在附加 $\min\norm{\vect{w}}_2^2$（即 $\mat{V}_2\T\vect{w}=\vect{0}$）的条件下，$\bmat{\Sigma}\pinv$ 的左下零块才唯一确定为零。
+\end{remark}
+
+\paragraph{SVD 与 K-L 变换的等价性}
+对二维数据矩阵（如图像或时频谱矩阵）$\mat{X}\in\RR^{M\times N}$，分别沿列向量与行向量各做一次 K-L 变换，等价于对其做一次 SVD。证明如下：列向量的经验自相关矩阵为 $\mat{R}_1 = \frac{1}{N}\mat{X}\mat{X}\T = \mat{Q}_1\bmat{\Lambda}_1\mat{Q}_1\T$，行向量的经验自相关矩阵为 $\mat{R}_2 = \frac{1}{M}\mat{X}\T\mat{X} = \mat{Q}_2\bmat{\Lambda}_2\mat{Q}_2\T$（非零标量因子不改变特征向量）。先对列做 K-L 变换得 $\mat{Y}_1 = \mat{Q}_1\T\mat{X}$，再对行做 K-L 变换（行向量需转置处理）得 $\mat{Y}_2 = (\mat{Q}_2\T\mat{Y}_1\T)\T = \mat{Q}_1\T\mat{X}\mat{Q}_2$。由 SVD 构造知 $\mat{U}=\mat{Q}_1$、$\mat{V}=\mat{Q}_2$，故
+\begin{equation}
+  \mat{Y}_2 = \mat{U}\T(\mat{U}\bmat{\Sigma}\mat{V}\T)\mat{V} = \bmat{\Sigma}.
+\end{equation}
+当特征值均按降序排列时，全部能量主成分集中在 $\mat{Y}_2$ 的左上对角元上。
+
+\subsection{噪声抑制与非因果维纳滤波}
+
+维纳滤波的另一典型场景是\textbf{噪声抑制（Denoising）}，如图~\ref{fig:wiener-apps}(b) 所示：观测信号 $x(n) = d(n) + u(n)$ 为纯净目标信号与加性噪声的叠加，两者在频带上有重叠、无法直接靠固定带通滤波分离。若采用 FIR 滤波器，其维纳方程在形式上与系统辨识完全一致，仍为 $\vect{w}_o = \mat{R}_x^{-1}\vect{r}_{dx}$——尽管目标信号 $d(n)$ 不可直接观测，但只要已知信号与噪声之间的统计相关性先验（通常假设二者不相关），$\vect{r}_{dx}$ 便可由先验统计量推算。
+
+\begin{example}[加性白噪声抑制的二抽头维纳滤波器设计]
+  观测信号 $x(n) = d(n) + u(n)$，其中噪声 $u(n)$ 为零均值、方差 $\sigma_u^2 = 1$ 的白噪声，与目标信号 $d(n)$ 相互独立；目标信号 $d(n)$ 由零均值、方差 $\sigma_v^2 = 0.64$ 的白噪声 $v(n)$ 激励一阶 AR 模型生成：$d(n) = 0.6 d(n-1) + v(n)$。试设计二抽头（$N=2$）维纳滤波器 $\vect{w}=[w_0,w_1]\T$。
+
+  \emph{解}：由第 0 章 AR-1 自相关结论得
+  \begin{equation*}
+    R_d(0) = \frac{\sigma_v^2}{1 - 0.6^2} = \frac{0.64}{0.64} = 1, \qquad R_d(1) = 0.6 R_d(0) = 0.6.
+  \end{equation*}
+  因 $d(n)$ 与 $u(n)$ 零均值独立，有 $R_x(0) = R_d(0) + \sigma_u^2 = 2$，$R_x(1) = R_d(1) = 0.6$，且 $R_{dx}(m) = \E[d(n)(d(n-m)+u(n-m))] = R_d(m)$。代入 Wiener--Hopf 方程：
+  \begin{equation*}
+    \begin{bmatrix} 2 & 0.6 \\ 0.6 & 2 \end{bmatrix}
+    \begin{bmatrix} w_0 \\ w_1 \end{bmatrix}
+    = \begin{bmatrix} 1 \\ 0.6 \end{bmatrix}
+    \implies
+    \vect{w}_o = \begin{bmatrix} 41/91 \\ 15/91 \end{bmatrix} \approx \begin{bmatrix} 0.4505 \\ 0.1648 \end{bmatrix}.
+  \end{equation*}
+  此时最小均方误差降至 $J_{\min} = \sigma_d^2 - \vect{w}_o\T\vect{r}_{dx} = 1 - \frac{41+9}{91} = \frac{41}{91} \approx 0.4505$，相比未滤波时的噪声方差 $\sigma_u^2 = 1$ 降低了约 $3.46\,\text{dB}$。
+\end{example}
+
+\paragraph{非因果 IIR 维纳滤波}
+若放宽因果与有限长限制，令滤波器输出为双边无限长卷积 $y(n) = \sum_{k=-\infty}^{\infty} w(k)x(n-k)$，展开均方误差：
+\begin{equation}
+  \E[e^2(n)] = \sigma_d^2 - 2\sum_{k=-\infty}^{\infty} w(k)R_{dx}(k) + \sum_{k=-\infty}^{\infty}\sum_{m=-\infty}^{\infty} w(k)w(m)R_x(k-m).
+\end{equation}
+对任意抽头 $w(l)$ 求偏导置零，即得离散时间无限长 Wiener--Hopf 方程：
+\begin{equation}
+  \sum_{k=-\infty}^{\infty} w(k) R_x(l - k) = R_{dx}(l) \iff w(l) * R_x(l) = R_{dx}(l).
+\end{equation}
+两边取 Z 变换（或 DTFT）直接化卷积为乘积，得\textbf{非因果维纳滤波器（non-causal Wiener filter）}传递函数与频域增益：
+\begin{equation}
+  W_{\mathrm{nc}}(z) = \frac{P_{dx}(z)}{P_{xx}(z)}, \qquad
+  W_{\mathrm{nc}}(e^{j\omega}) = \frac{P_{dx}(e^{j\omega})}{P_{xx}(e^{j\omega})}.
+\end{equation}
+对于独立加性噪声模型 $x(n)=d(n)+u(n)$，有 $P_{dx}=P_{dd}$ 且 $P_{xx}=P_{dd}+P_{uu}$，故
+\begin{equation}
+  W_{\mathrm{nc}}(e^{j\omega}) = \frac{P_{dd}(e^{j\omega})}{P_{xx}(e^{j\omega})} = \frac{P_{xx}(e^{j\omega}) - P_{uu}(e^{j\omega})}{P_{xx}(e^{j\omega})}.
+\end{equation}
+实际单通道语音增强中通常在 STFT 频域实现上式，并借助语音活动检测（VAD）在无语音段估计噪声功率谱 $P_{uu}(e^{j\omega})$——但这隐含噪声在说话段与静默段之间平稳不变的假设，非平稳噪声下难以满足。
+
+\paragraph{维纳滤波的三项固有弱点}
+（1）强依赖信号平稳性假设，不适用于时变声学环境；（2）时域相关或频域相干统计量的估计需要大量样本积累，造成跟踪滞后；（3）高阶滤波器下矩阵求逆 $\mat{R}_x^{-1}$ 运算量过大。
+
+% ----------------------------------------------------------------------------
+\section{自适应滤波}
+
+为克服维纳滤波的统计滞后与求逆开销，自适应滤波采用在线迭代优化的思想，以梯度下降逐步逼近维纳解并实时跟踪时变环境。
+
+\subsection{最速下降法（GD）与收敛性分析}
+
+回顾维纳代价函数 $J(\vect{w}) = \sigma_d^2 - 2\vect{r}_{dx}\T\vect{w} + \vect{w}\T\mat{R}_x\vect{w}$，其梯度为 $\nabla_{\vect{w}} J(\vect{w}) = 2\mat{R}_x\vect{w} - 2\vect{r}_{dx}$。引入步长（step-size）$\mu > 0$（吸收常数因子 $1/2$），最速下降（Gradient Descent, GD）迭代规则写作：
+\begin{equation}
+  \vect{w}_{n+1} = \vect{w}_n - \frac{\mu}{2}\nabla_{\vect{w}}J(\vect{w}_n) = \vect{w}_n - \mu\mat{R}_x\vect{w}_n + \mu\vect{r}_{dx}.
+\end{equation}
+
+\begin{derivproof}[二次误差曲面结构与步长收敛条件]
+  记维纳最优解为 $\vect{w}_o = \mat{R}_x^{-1}\vect{r}_{dx}$，权值偏差向量为 $\vect{v} = \vect{w} - \vect{w}_o$。最小代价 $J(\vect{w}_o) = \sigma_d^2 - \vect{w}_o\T\vect{r}_{dx}$，将 $\vect{r}_{dx} = \mat{R}_x\vect{w}_o$ 代入超额均方误差：
+  \begin{align*}
+    J(\vect{w}) - J(\vect{w}_o)
+    &= \vect{w}\T\mat{R}_x\vect{w} - 2\vect{w}\T\mat{R}_x\vect{w}_o + \vect{w}_o\T\mat{R}_x\vect{w}_o \\
+    &= (\vect{w}-\vect{w}_o)\T\mat{R}_x(\vect{w}-\vect{w}_o) = \vect{v}\T\mat{R}_x\vect{v}.
+  \end{align*}
+  考虑实际底噪存在，$\mat{R}_x$ 对称正定，做正交对角化 $\mat{R}_x = \mat{Q}\bmat{\Lambda}\mat{Q}\T$，并做坐标旋转 $\vect{u} = \mat{Q}\T\vect{v}$，则等误差面为超椭球：
+  \begin{equation*}
+    J(\vect{w}) - J(\vect{w}_o) = \vect{u}\T\bmat{\Lambda}\vect{u} = \sum_{i=1}^{N} \lambda_i u_i^2 = C.
+  \end{equation*}
+  在二维情形（$N=2$，设 $\lambda_1 > \lambda_2$），等高线为椭圆 $\frac{u_1^2}{1/\lambda_1} + \frac{u_2^2}{1/\lambda_2} = C$，最大特征值 $\lambda_1$ 对应短轴、最小特征值 $\lambda_2$ 对应长轴（见图~\ref{fig:gd-contour}）。
+
+  将迭代式两边同减 $\vect{w}_o$，得偏差递推：
+  \begin{equation*}
+    \vect{v}_{n+1} = \vect{v}_n - \mu\mat{R}_x(\vect{w}_o + \vect{v}_n) + \mu\mat{R}_x\vect{w}_o = (\mat{I} - \mu\mat{R}_x)\vect{v}_n = \mat{Q}(\mat{I} - \mu\bmat{\Lambda})\vect{u}_n.
+  \end{equation*}
+  左乘 $\mat{Q}\T$ 解耦各主轴分量：
+  \begin{equation}
+    \vect{u}_{n+1} = (\mat{I} - \mu\bmat{\Lambda})\vect{u}_n = (\mat{I} - \mu\bmat{\Lambda})^{n+1}\vect{u}_0,
+    \qquad u_{n+1,i} = (1 - \mu\lambda_i)^{n+1} u_{0,i}.
+  \end{equation}
+  当 $n\to\infty$ 时要求全部模态趋于零，充要条件为对所有 $i$ 满足 $\abs{1 - \mu\lambda_i} < 1$，由此确定步长稳定收敛区间：
+  \begin{equation}
+    0 < \mu < \frac{2}{\lambda_{\max}}.
+  \end{equation}
+\end{derivproof}
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/fig_ch4_gd_contour}
+  \caption{二维误差曲面等高线与特征值分散度对梯度下降路径的影响}
+  \label{fig:gd-contour}
+\end{figure}
+
+\begin{remark}[特征值分散度与白噪声激励]
+  步长上限受制于最大特征值 $\lambda_{\max}$（超椭球短轴），而慢模态收敛速度受制于最小特征值 $\lambda_{\min}$（超椭球长轴）。特征值分散度（条件数 $\lambda_{\max}/\lambda_{\min}$）越大，等高线越狭长，要么因 $\mu$ 偏小而在长轴方向缓慢爬行，要么因 $\mu$ 偏大而在短轴方向剧烈锯齿震荡甚至发散。白噪声的自相关矩阵 $\mat{R}_x = \sigma_x^2\mat{I}$ 所有特征值相等（$\lambda_{\max}=\lambda_{\min}$），收敛最快；因此在实际声学系统辨识中，常主动选用白噪声作为激励输入信号。
+\end{remark}
+
+\subsection{最小均方算法（LMS）与块 LMS（BLMS）}
+
+GD 迭代仍依赖 $\mat{R}_x$ 和 $\vect{r}_{dx}$ 的统计期望。最常用的自适应算法——\textbf{最小均方算法（Least Mean Square, LMS）}，本质即随机梯度下降（SGD）：\textbf{直接去掉期望算子 $\E[\cdot]$，以单时刻瞬时样本值 $\vect{x}(n)\vect{x}\T(n)$ 与 $d(n)\vect{x}(n)$ 替代统计量}（等价于取瞬时损失 $J_n(\vect{w}) = e^2(n) = (d(n)-\vect{w}\T\vect{x}(n))^2$）。代入即得极其简洁的 LMS 更新公式：
+\begin{equation}
+  e(n) = d(n) - \vect{w}\T(n)\vect{x}(n), \qquad
+  \vect{w}(n+1) = \vect{w}(n) + \mu\, e(n)\,\vect{x}(n).
+\end{equation}
+由于瞬时梯度存在随机波动，LMS 的实际收敛步长上限比 GD 更严苛，工程上常用自相关矩阵的迹（即输入总功率，满足 $\tr(\mat{R}_x) = \sum_i \lambda_i > \lambda_{\max}$）替代 $\lambda_{\max}$：
+\begin{equation}
+  0 < \mu < \frac{2}{\tr(\mat{R}_x)}.
+\end{equation}
+
+\paragraph{块 LMS 算法（Block LMS, BLMS）}
+为平滑单点瞬时梯度的剧烈波动并便于并行运算，每累积 $L$ 个采样点再集中更新一次滤波器权值（以块内时间平均逼近统计平均）。记块序号为 $k$（对应时刻 $n=kL$），滤波器长度为 $N$：
+\begin{equation}
+  \vect{w}(k+1) = \vect{w}(k) + \mu \sum_{i=0}^{L-1} e(kL+i)\vect{x}(kL+i)
+                = \vect{w}(k) + \mu \mat{X}(k)\vect{e}(k),
+\end{equation}
+其中 $N\times L$ 数据矩阵与 $L\times 1$ 误差向量分别为
+\begin{align}
+  \mat{X}(k) &= \bigl[\vect{x}(kL),\,\vect{x}(kL+1),\,\dots,\,\vect{x}(kL+L-1)\bigr], \\
+  \vect{e}(k) &= \bigl[e(kL),\,e(kL+1),\,\dots,\,e(kL+L-1)\bigr]\T.
+\end{align}
+BLMS 相比逐点 LMS 的优点在于等效梯度估计波动更小、允许更高的步长上限，且天然适合块矩阵并行计算。
+
+\subsection{频域块自适应滤波（FBLMS）}
+
+对高阶滤波器（如长达数百至数千抽头的房间声学回声路径），直接按 BLMS 计算时域线性卷积 $\vect{y}(k)=\mat{X}\T(k)\vect{w}(k)$ 与相关梯度 $\mat{X}(k)\vect{e}(k)$ 仍开销高昂。\textbf{频域块 LMS（Frequency-Domain Block LMS, FBLMS）}结合\textbf{重叠保留法（Overlap-Save）}与循环矩阵的 DFT 对角化，借助 FFT 将运算复杂度大幅降低，并允许按频点归一化步长。
+
+\begin{derivproof}[基于循环矩阵与重叠保留法的 FBLMS 推导]
+  取块长 $L$、滤波器长度 $N$，令 FFT 总长度 $M = N + L$（严格只需 $M \ge N+L-1$；工程上常取 $L = N$ 使 $M = 2N$，便于基-2 FFT 加速）。构造 $M\times M$ 循环矩阵 $\mat{X}_c(k)$，其第一列为包含前一块历史尾段与当前块的 $M$ 点输入向量：
+  \begin{equation*}
+    \tilde{\vect{x}}(k) = \bigl[x(kL-N),\, x(kL-N+1),\, \dots,\, x(kL),\, \dots,\, x(kL+L-1)\bigr]\T,
+  \end{equation*}
+  完整循环矩阵结构为（前 $N$ 行为混叠弃用区，后 $L$ 行恰好包含 $\mat{X}\T(k)$）：
+  {\small\begin{equation*}
+    \setlength{\arraycolsep}{3.5pt}
+    \mat{X}_c(k) =
+    \begin{pmatrix}
+      x(kL-N)   & x(kL+L-1) & x(kL+L-2) & \cdots & x(kL-N+1) \\
+      x(kL-N+1) & x(kL-N)   & x(kL+L-1) & \cdots & x(kL-N+2) \\
+      \vdots    & \vdots    & \vdots    &        & \vdots    \\
+      x(kL)     & x(kL-1)   & x(kL-2)   & \cdots & x(kL+1)   \\
+      \vdots    & \vdots    & \vdots    &        & \vdots    \\
+      x(kL+L-1) & x(kL+L-2) & x(kL+L-3) & \cdots & x(kL-N)
+    \end{pmatrix}
+    =
+    \begin{bmatrix}
+      \mat{A} & \mat{B} \\
+      \mat{X}\T(k) & \mat{C}
+    \end{bmatrix}.
+  \end{equation*}}
+  定义补零向量与掩码截断矩阵：
+  \begin{align*}
+    \tilde{\vect{w}}(k) &= \begin{bmatrix}\vect{w}(k)\\\vect{0}_L\end{bmatrix}, &
+    \tilde{\vect{y}}(k) &= \begin{bmatrix}\vect{0}_N\\\vect{y}(k)\end{bmatrix}, &
+    \tilde{\vect{e}}(k) &= \begin{bmatrix}\vect{0}_N\\\vect{e}(k)\end{bmatrix}, \\
+    \mat{G}_{0,L} &= \begin{bmatrix}\mat{0}_{N\times N} & \mat{0} \\ \mat{0} & \mat{I}_L\end{bmatrix}, &
+    \mat{G}_{N,0} &= \begin{bmatrix}\mat{I}_N & \mat{0} \\ \mat{0} & \mat{0}_{L\times L}\end{bmatrix}.
+  \end{align*}
+  于是重叠保留法的线性滤波输出可写为 $\tilde{\vect{y}}(k) = \mat{G}_{0,L}\mat{X}_c(k)\tilde{\vect{w}}(k)$；而 BLMS 的梯度项 $\mat{X}(k)\vect{e}(k)$ 恰好由转置循环矩阵提取前 $N$ 维给出：
+  \begin{equation*}
+    \tilde{\vect{w}}(k+1) = \tilde{\vect{w}}(k) + \mu \mat{G}_{N,0}\mat{X}_c\T(k)\tilde{\vect{e}}(k).
+  \end{equation*}
+
+  设 $M$ 点 DFT 矩阵为 $\mat{F}$（满足 $\mat{F}\mat{F}\Herm = M\mat{I} \implies \mat{F}\Herm = M\mat{F}^{-1}$）。循环矩阵由 DFT 严格对角化，且实矩阵满足 $\mat{X}_c\T = \mat{X}_c\Herm$：
+  \begin{equation*}
+    \mat{X}_c(k) = \mat{F}^{-1}\diag\bigl(\mat{F}\tilde{\vect{x}}(k)\bigr)\mat{F}, \qquad
+    \mat{X}_c\T(k) = \mat{X}_c\Herm(k) = \mat{F}^{-1}\bigl[\diag\bigl(\mat{F}\tilde{\vect{x}}(k)\bigr)\bigr]^*\mat{F}.
+  \end{equation*}
+  记各变量的频域向量 $\vect{x}_f(k)=\mat{F}\tilde{\vect{x}}(k)$、$\vect{w}_f(k)=\mat{F}\tilde{\vect{w}}(k)$、$\vect{e}_f(k)=\mat{F}\tilde{\vect{e}}(k)$，并用 $\odot$ 表示逐元素乘积（Hadamard 积）。滤波输出与误差为
+  \begin{equation}
+    \tilde{\vect{y}}(k) = \mat{G}_{0,L}\mat{F}^{-1}\bigl(\vect{x}_f(k)\odot\vect{w}_f(k)\bigr), \qquad
+    \tilde{\vect{e}}(k) = \tilde{\vect{d}}(k) - \tilde{\vect{y}}(k).
+  \end{equation}
+  将时域权值更新方程两边同时左乘 $\mat{F}$ 变换至频域，并记梯度约束算子 $\mat{G}_{1,0} = \mat{F}\mat{G}_{N,0}\mat{F}^{-1}$，即得 \textbf{FBLMS 频域更新方程}：
+  \begin{equation}
+    \vect{w}_f(k+1) = \vect{w}_f(k) + \mu\,\mat{G}_{1,0}\bigl(\vect{x}_f^*(k)\odot\vect{e}_f(k)\bigr).
+  \end{equation}
+\end{derivproof}
+
+\paragraph{频点步长归一化与算法评价}
+对有色音频输入（如语音），不同频点功率相差悬殊，导致特征值分散度极大。FBLMS 的关键优势在于可以在各频点独立做功率归一化，大幅加快收敛：定义对角功率估计矩阵 $\bmat{\Lambda}(k) = (N+L)\diag\bigl(\varphi_{x,0}(k),\dots,\varphi_{x,M-1}(k)\bigr)$，其中第 $i$ 个频点的功率谱密度用指数平滑递推估计：
+\begin{equation}
+  \varphi_{x,i}(k) = \alpha\,\varphi_{x,i}(k-1) + (1-\alpha)\abs{x_{f,i}(k)}^2, \qquad \alpha\in(0,1),
+\end{equation}
+则归一化 FBLMS 更新公式为
+\begin{equation}
+  \vect{w}_f(k+1) = \vect{w}_f(k) + \mu\,\mat{G}_{1,0}\,\bmat{\Lambda}^{-1}(k)\bigl(\vect{x}_f^*(k)\odot\vect{e}_f(k)\bigr).
+\end{equation}
+FBLMS 在高阶滤波时借助 FFT 显著节省计算量、且经频点归一化后收敛迅速；其主要缺点是必须攒满一块 $L$ 个样本才能处理，引入了块处理时延。工程中可通过将长滤波器分段处理发展出\textbf{分块频域自适应滤波（Partitioned FBLMS, PFBLMS）}以兼顾低时延与低计算量。
+
+维纳滤波与自适应滤波的核心应用包括：单通道及多通道语音增强、声学回声消除（AEC）、有源噪声控制（ANC）、声场/信道均衡（Equalization）以及下一章将要展开的自适应传声器阵列波束形成。

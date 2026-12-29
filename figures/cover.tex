@@ -1,0 +1,32 @@
+% 第 5 章的等权均匀线阵，前半空间，幅度以 dB 表示。
+% M=8, d=lambda/2. 令 u=pi sin(theta)/2，使用
+% sin(8u)/(8 sin u)=cos(u)cos(2u)cos(4u)，避免在正前方除以零。
+\begin{tikzpicture}[x=1cm,y=1cm,inner sep=0pt,outer sep=0pt]
+  \path[use as bounding box] (0,0) rectangle (16,5.65);
+  \draw[inkblue,line width=1.35pt] (0,5.61) -- (16,5.61);
+  \draw[inkblue,line width=.55pt] (0,.02) -- (16,.02);
+  \draw[inkred,line width=1.4pt] (.08,4.55) -- (.66,4.55);
+  \node[anchor=west,inkblue,font=\small\heiti] at (.88,4.55)
+    {南京大学\quad $\cdot$ \quad 2024 年春季学期};
+  \node[anchor=west,inkblue,font=\fontsize{29pt}{36pt}\selectfont\heiti]
+    at (.02,3.08) {音频声学课程笔记};
+  \node[anchor=west,inkgray,font=\fontsize{16pt}{20pt}\selectfont]
+    at (.05,1.78) {Audio Acoustics Lecture Notes};
+  \begin{scope}[shift={(12.29,1.12)},scale=.935,font=\scriptsize,text=inkblue!82]
+    \foreach \r in {0.82,1.64,2.46,3.28}
+      \draw[inkblue!24,line width=.32pt] (\r,0) arc (0:180:\r);
+    \foreach \a in {0,15,...,180}
+      \draw[inkblue!21,line width=.32pt] (0,0) -- (\a:3.28);
+    \foreach \a in {0,5,...,180}
+      \draw[inkblue!50,line width=.35pt] (\a:3.28) -- (\a:3.35);
+    \foreach \a in {-90,-60,...,90}
+      \node at ({90-\a}:3.68) {$\a^\circ$};
+    \draw[inkblue,line width=.9pt,fill=inkblue,fill opacity=.10,line join=round]
+      plot[domain=-90:90,samples=361,variable=\t]
+        ({90-\t}:{3.28*max(0,1+.5*log10(max(.01,
+          abs(cos(90*sin(\t))*cos(180*sin(\t))*cos(360*sin(\t))))))});
+    \fill[inkred] (0,3.28) circle (1.65pt);
+    \node[font=\scriptsize] at (0,-.5)
+      {$M=8 \qquad d=\lambda/2 \qquad -40\ \mathrm{dB}\ \ldots\ 0\ \mathrm{dB}$};
+  \end{scope}
+\end{tikzpicture}%

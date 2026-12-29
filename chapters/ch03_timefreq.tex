@@ -1,0 +1,357 @@
+% ============================================================================
+% ch03_timefreq.tex —— 第 3 章 音频信号的时频分析
+% 对应手写笔记 P19--P26 及 Sec. 3 PPT
+% ============================================================================
+\chapter{音频信号的时频分析}
+\label{ch:timefreq}
+
+语音与音乐属于典型的非平稳信号，其频率成分随时间不断演变。传统的全局傅里叶变换把整个时间轴积分折叠为单一频谱，丢失了频率成分出现的时间位置；时频分析通过构造时间--频率联合表示，既便于音频可视化观测，也为变换域滤波（语音增强、盲源分离、去混响等）提供操作空间。
+
+% ----------------------------------------------------------------------------
+\section{短时傅里叶变换（STFT）}
+
+\subsection{连续 STFT 与时频局部化}
+
+设能量有限连续信号 $x(t)\in L_2(\RR)$（即 $\int_{-\infty}^{\infty}\abs{x(t)}^2\dd t < \infty$）。选取时域有效宽度为 $D_t$ 的窗函数 $g(t)$ 对信号局部截取，\textbf{短时傅里叶变换（Short-Time Fourier Transform, STFT）}定义为
+\begin{equation}
+  (\mathrm{STFT}\,x)(\omega, \tau) = X(\omega, \tau) = \int_{-\infty}^{\infty} x(t)\, g(t-\tau)\, e^{-j\omega t}\dd t,
+\end{equation}
+它反映信号在局部时间区间 $[\tau, \tau+D_t]$ 内的频谱特征（实窗函数 $g$ 满足 $g^*(t)=g(t)$）。
+
+引入时移频移窗函数 $g_{\omega,\tau}(t) = g(t-\tau)e^{j\omega t}$，设 $g(t)\leftrightarrow G(\eta)$，则 $g_{\omega,\tau}(t)$ 的傅里叶变换为 $G_{\omega,\tau}(\eta) = G(\eta-\omega)e^{-j(\eta-\omega)\tau}$。借助内积记号与 Parseval 定理，STFT 可同时写成时域与频域的局部加权内积：
+\begin{equation}
+  X(\omega,\tau) = \inner{x(t)}{g_{\omega,\tau}(t)} = \frac{1}{2\pi}\inner{X(\eta)}{G_{\omega,\tau}(\eta)}.
+\end{equation}
+由此可见，一旦窗函数 $g(t)$ 选定，STFT 在时域截取 $\tau$ 附近局部信号的同时，也在频域截取 $\omega$ 附近局部频谱。
+
+\subsection{STFT 的离散化与 COLA 重构条件}
+
+\paragraph{1. 对时频坐标 $(\omega, \tau)$ 的离散化}
+若 $g(t)$ 为时宽 $T$ 的矩形窗，仅在离散时频网格 $\tau = mT$、$\omega = \frac{2\pi}{T}k$（$m,k\in\ZZ$）处计算 STFT，则函数族
+\begin{equation}
+  v_{m,k}(t) = g(t - mT) e^{j\frac{2\pi}{T}kt}
+\end{equation}
+构成 $L_2(\RR)$ 的完备正交基。此时展开系数与合成重构式为
+\begin{equation}
+  X_{m,k} = \frac{\inner{x(t)}{v_{m,k}(t)}}{\inner{v_{m,k}(t)}{v_{m,k}(t)}}, \qquad
+  x(t) = \sum_{m}\sum_{k} X_{m,k}\, v_{m,k}(t),
+\end{equation}
+从而建立起连续信号与二维离散时频网格之间的一一映射。
+
+\paragraph{2. 对离散采样信号 $x(n)$ 的 STFT 与 COLA 条件}
+实际数字处理面对的是离散序列 $x(n)$。取窗长为 $N$ 的有限长窗函数 $g(n)$（支撑区间 $0\le n\le N-1$）与帧移（hop size）$R \le N$，第 $m$ 帧的短时 DTFT 为
+\begin{equation}
+  X_m(e^{j\omega}) = \sum_{n=-\infty}^{\infty} x(n)\, g(n - mR)\, e^{-j\omega n}.
+\end{equation}
+将所有帧的频谱沿帧序号 $m$ 相加，期望能够无失真还原原信号的全局 DTFT：
+\begin{equation}
+  \sum_{m=-\infty}^{\infty} X_m(e^{j\omega})
+  = \sum_{n=-\infty}^{\infty} \left[\sum_{m=-\infty}^{\infty} g(n - mR)\right] x(n) e^{-j\omega n}.
+\end{equation}
+要使右端与 $X(e^{j\omega})$ 仅差一个常数增益，窗函数与帧移必须满足\textbf{恒定重叠相加条件}（Constant Overlap-Add, COLA）：
+\begin{equation}
+  \sum_{m=-\infty}^{\infty} g(n - mR) = c \qquad (\text{常数}).
+\end{equation}
+\begin{remark}
+  满足 COLA 条件时，逆短时傅里叶变换（ISTFT）只需逐帧做 IDFT 后按帧移 $R$ 直接移位相加即可重构原信号（忽略整体常数幅度 $c$），无需逐点除以窗函数叠加包络；反之若不满足 COLA，则重构时必须按 $\sum_m g(n-mR)$ 做归一化修正。若在合成端进一步施加合成窗 $h(n)$（如时频修改后的平滑过渡），则 COLA 条件相应推广为 $\sum_{m} g(n-mR)h(n-mR) = c$。若仅做谱图（spectrogram）分析而不重构信号，COLA 条件可以放宽。
+\end{remark}
+
+具体利用 DFT 计算第 $m$ 帧 STFT 时，做变量替换 $n \leftarrow n + mR$：
+\begin{equation}
+  X_m(e^{j\omega}) = \sum_{n=0}^{N-1} x(n+mR)\, g(n)\, e^{-j\omega(n+mR)}
+                   = e^{-j\omega mR} \sum_{n=0}^{N-1} x(n+mR)\, g(n)\, e^{-j\omega n}.
+\end{equation}
+实际逐帧计算时通常略去仅代表时间起点的公共线性相位因子 $e^{-j\omega mR}$，再将频率离散化为 $\omega_k = \frac{2\pi}{N}k$（$k=0,\dots,N-1$），即得到标准 $N$ 点 DFT 形式：
+\begin{equation}
+  X_m(k) = \sum_{n=0}^{N-1} x(n+mR)\, g(n)\, e^{-j\frac{2\pi}{N}kn}.
+\end{equation}
+对其做 IDFT 得加窗帧 $x(n+mR)g(n)$，移回原位置 $x(n)g(n-mR)$ 后沿 $m$ 叠加，在 COLA 条件下即恢复 $c\,x(n)$。
+
+\subsection{STFT 的两种等价理解：分帧频谱与滤波器组}
+
+除了最直观的“沿时间轴逐帧加窗做傅里叶变换”之外，STFT 还可以从\textbf{滤波器组（Filter Bank）}的角度理解。对连续 STFT 提取相位因子 $e^{-j\omega\tau}$ 或改写乘积归属，可得两种等价卷积表示：
+\begin{align}
+  (\mathrm{STFT}\,x)(\omega,\tau)
+  &= e^{-j\omega\tau} \int_{-\infty}^{\infty} x(t)\, g(t-\tau) e^{-j\omega(t-\tau)}\dd t
+   = e^{-j\omega\tau}\!\left[\,x(\tau) * \bigl(g(-\tau)e^{j\omega\tau}\bigr)\,\right] \\
+  &= \bigl(x(\tau)e^{-j\omega\tau}\bigr) * g(-\tau).
+\end{align}
+第一种形式表明：STFT 等价于用一组由低通原型窗 $g(-\tau)$ 频移调制至不同中心频率 $\omega$ 的带通滤波器组对 $x(t)$ 并行滤波；第二种形式表明：也可先将信号解调搬移至基带 $x(\tau)e^{-j\omega\tau}$，再统一通过同一个低通滤波器 $g(-\tau)$。
+
+相应地，离散采样信号的 STFT 可改写为
+\begin{align}
+  X_m(e^{j\omega})
+  &= e^{-j\omega mR} \sum_{n=-\infty}^{\infty} x(n)\, g(n - mR) e^{-j\omega(n - mR)} \nonumber \\
+  &= \left.\Bigl(e^{-j\omega l}\bigl[x(l) * (g(-l)e^{j\omega l})\bigr]\Bigr)\right|_{l=mR}
+   = \left.\Bigl(\bigl(x(l)e^{-j\omega l}\bigr) * g(-l)\Bigr)\right|_{l=mR}.
+\end{align}
+这清晰揭示了离散 STFT 的滤波器组本质：\textbf{多通道带通滤波（中心频率由 DFT 离散化）后接 $R$ 倍降采样}。
+
+% ----------------------------------------------------------------------------
+\section{滤波器组与完美重构条件}
+
+滤波器组（Filter Bank）包含\textbf{分析（Analysis）}与\textbf{综合（Synthesis）}两大环节，完整子带处理流程为：
+\begin{equation*}
+  \underbrace{\text{滤波} \longrightarrow \text{降采样}}_{\text{Analysis}}
+  \longrightarrow \text{子带处理} \longrightarrow
+  \underbrace{\text{升采样} \longrightarrow \text{滤波} \longrightarrow \text{相加}}_{\text{Synthesis}}.
+\end{equation*}
+当子带滤波器数目等于降采样倍数时称为\textbf{临界采样（critical sampling）}，滤波器数目大于降采样倍数时称为\textbf{过采样（oversampling）}。由于理想砖墙低通滤波器是非因果且无限长的，分析端滤波后再降采样必然引入子带频谱混叠，因此必须通过精心设计分析与综合滤波器组，使各通道混叠分量在综合端相互抵消。
+
+以图~\ref{fig:filterbank} 所示的双通道临界采样滤波器组为例，推导其完美重构条件。
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/fig_ch3_filterbank}
+  \caption{双通道临界采样分析--综合滤波器组结构框图}
+  \label{fig:filterbank}
+\end{figure}
+
+对输入 $X(z)$，经两路分析滤波得 $X_k(z)=H_k(z)X(z)$（$k=0,1$）；经 2 倍降采样再 2 倍升采样（等效于在时域保留偶数点、奇数点置零）后，由重采样频谱公式得
+\begin{equation}
+  Y_k(z) = \frac{1}{2}\bigl[X_k(z) + X_k(-z)\bigr] = \frac{1}{2}\bigl[H_k(z)X(z) + H_k(-z)X(-z)\bigr].
+\end{equation}
+经综合滤波 $F_0(z), F_1(z)$ 并相加后，重构输出为
+\begin{equation}
+  \hat{X}(z) = \frac{1}{2}\bigl[H_0(z)F_0(z) + H_1(z)F_1(z)\bigr] X(z)
+             + \frac{1}{2}\bigl[H_0(-z)F_0(z) + H_1(-z)F_1(z)\bigr] X(-z).
+\end{equation}
+若要求输出仅与原信号相差常数增益与纯整数延时 $\hat{X}(z) = g z^{-d} X(z)$（将常数因子 $1/2$ 吸收至 $g$），则必须同时满足\textbf{完美重构（Perfect Reconstruction, PR）条件}：
+\begin{equation}
+  \begin{cases}
+    H_0(z)F_0(z) + H_1(z)F_1(z) = g z^{-d} & \text{（无失真有效重构）}, \\
+    H_0(-z)F_0(z) + H_1(-z)F_1(z) = 0      & \text{（混叠完全抑制）}.
+  \end{cases}
+\end{equation}
+
+两类最经典的满足混叠消除条件的双通道滤波器组设计如下：
+\begin{enumerate}
+  \item \textbf{正交镜像滤波器组（QMF）}：由低通原型 $H_0(z)$ 镜像生成其余三个滤波器：
+  \begin{equation}
+    H_1(z) = H_0(-z), \qquad F_0(z) = H_0(z), \qquad F_1(z) = -H_0(-z).
+  \end{equation}
+  易验证 $H_0(-z)F_0(z)+H_1(-z)F_1(z) = H_0(-z)H_0(z) - H_0(z)H_0(-z) = 0$。
+  \item \textbf{共轭正交镜像滤波器组（CQMF / CQF）}：设 $H_0(z)$ 长度为 $N$（偶数抽头数，阶数为 $N-1$），定义
+  \begin{equation}
+    H_1(z) = -z^{-(N-1)} H_0(-z^{-1}), \qquad
+    F_0(z) = z^{-(N-1)} H_0(z^{-1}), \qquad
+    F_1(z) = z^{-(N-1)} H_1(z^{-1}).
+  \end{equation}
+  同样自动消除混叠，且后续离散小波变换的正交多分辨率分析正对应 CQMF 结构。
+\end{enumerate}
+
+\begin{example}[二抽头 Haar 滤波器组 PR 条件验证]
+  检验如下滤波器对：
+  \begin{equation*}
+    H_0(z) = \frac{1}{2} + \frac{1}{2}z^{-1}, \quad
+    H_1(z) = \frac{1}{2} - \frac{1}{2}z^{-1}, \quad
+    F_0(z) = \frac{1}{2} + \frac{1}{2}z^{-1}, \quad
+    F_1(z) = -\frac{1}{2} + \frac{1}{2}z^{-1}.
+  \end{equation*}
+  直接展开计算：
+  \begin{align*}
+    H_0(z)F_0(z) + H_1(z)F_1(z)
+    &= \frac{1}{4}(1+z^{-1})^2 - \frac{1}{4}(1-z^{-1})^2 = z^{-1}, \\
+    H_0(-z)F_0(z) + H_1(-z)F_1(z)
+    &= \frac{1}{4}(1-z^{-1})(1+z^{-1}) + \frac{1}{4}(1+z^{-1})(-1+z^{-1}) = 0.
+  \end{align*}
+  可见该滤波器组严格满足完美重构条件（$g=1$，纯延迟 $d=1$）。
+\end{example}
+
+% ----------------------------------------------------------------------------
+\section{STFT 的局限与时频不确定性原理}
+
+尽管 STFT 直观实用，但它存在两项固有缺陷：
+\begin{enumerate}
+  \item \textbf{时域与频域分辨率无法兼顾}：窗函数一旦选定，整个时频平面上的时间窗宽与频率带宽便固定不变，且受制于时宽--频宽不确定性原理。
+  \item \textbf{与人耳听觉特性不匹配}：人耳频率分辨率并非均匀，而是低频分辨率高、高频分辨率低（近似对数/恒定相对带宽尺度）。
+\end{enumerate}
+
+\begin{theorem}[时频不确定性原理]
+  设实能量有限信号 $x(t)\in L_2(\RR)$ 满足 $\lim_{\abs{t}\to\infty} t x^2(t) = 0$，总能量 $E = \int_{-\infty}^{\infty} x^2(t)\dd t = \frac{1}{2\pi}\int_{-\infty}^{\infty}\abs{X(\omega)}^2\dd\omega$。将归一化能量密度 $\frac{x^2(t)}{E}$ 与 $\frac{\abs{X(\omega)}^2}{2\pi E}$ 视为概率密度函数，定义时域方差 $D_t^2$ 与频域方差 $D_\omega^2$，则恒有
+  \begin{equation}
+    D_t D_\omega \ge \frac{1}{2}.
+  \end{equation}
+\end{theorem}
+
+\begin{derivproof}
+  不失一般性，通过时移与频移将时域中心 $t_0$ 与频域中心 $\omega_0$（能量分布的期望）平移归零，则时域与频域方差分别为
+  \begin{align*}
+    D_t^2 &= \int_{-\infty}^{\infty} t^2 \frac{x^2(t)}{E}\dd t = \frac{1}{E}\inner{tx(t)}{tx(t)}, \\
+    D_\omega^2 &= \int_{-\infty}^{\infty} \omega^2 \frac{\abs{X(\omega)}^2}{2\pi E}\dd\omega = \frac{1}{2\pi E}\inner{\omega X(\omega)}{\omega X(\omega)}.
+  \end{align*}
+  利用微分性质 $x'(t)\leftrightarrow j\omega X(\omega)$ 及 Parseval 定理（因子 $j$ 不影响内积模值），将 $D_\omega^2$ 转换回时域：
+  \begin{equation*}
+    D_\omega^2 = \frac{1}{E}\inner{x'(t)}{x'(t)}.
+  \end{equation*}
+  由 Cauchy--Schwarz 不等式得
+  \begin{equation*}
+    D_t^2 D_\omega^2 = \frac{1}{E^2}\inner{tx(t)}{tx(t)}\inner{x'(t)}{x'(t)} \ge \left(\frac{1}{E}\inner{tx(t)}{x'(t)}\right)^2.
+  \end{equation*}
+  记 $I = \frac{1}{E}\int_{-\infty}^{\infty} t x(t) x'(t)\dd t$，分部积分展开：
+  \begin{align*}
+    I &= \frac{1}{E}\left[\left.t x^2(t)\right|_{-\infty}^{\infty} - \int_{-\infty}^{\infty} x(t)\bigl(x(t) + t x'(t)\bigr)\dd t\right] \\
+      &= 0 - \frac{1}{E}\int_{-\infty}^{\infty} x^2(t)\dd t - \frac{1}{E}\int_{-\infty}^{\infty} t x(t) x'(t)\dd t
+       = -1 - I.
+  \end{align*}
+  由此解得 $I = -\frac{1}{2}$，故 $D_t^2 D_\omega^2 \ge \left(-\frac{1}{2}\right)^2 = \frac{1}{4}$，开方即得 $D_t D_\omega \ge \frac{1}{2}$。
+\end{derivproof}
+
+% ----------------------------------------------------------------------------
+\section{小波分析与多分辨率分析（MRA）}
+
+\subsection{连续小波变换与 Constant-\texorpdfstring{$Q$}{Q} 特性}
+
+为了在低频获得高频率分辨率、在高频获得高时间分辨率，小波分析不再使用固定时宽的窗函数，而是由一个均值为零、能量集中在有限时域内的\textbf{母小波（mother wavelet）} $\psi(t)$ 经尺度伸缩 $a>0$ 与时移 $b\in\RR$ 构造小波基函数族：
+\begin{equation}
+  \psi_{a,b}(t) = \frac{1}{\sqrt{a}}\,\psi\!\left(\frac{t - b}{a}\right).
+\end{equation}
+
+\begin{proposition}[小波基的 Constant-$Q$（恒定相对带宽）特性]
+  假定母小波能量归一化（$\psi(t)\leftrightarrow\Psi(\omega)$），中心频率为 $\omega_0$、频率标准差为 $D_0$。由傅里叶变换的尺度与时移性质，$\psi_{a,b}(t) \leftrightarrow \Psi_{a,b}(\omega) = \sqrt{a}\,\Psi(a\omega)e^{-j\omega b}$，其能量谱为 $\abs{\Psi_{a,b}(\omega)}^2 = a\abs{\Psi(a\omega)}^2$。令变量代换 $u = a\omega$（略去公共归一化常数 $2\pi$）：
+  \begin{align}
+    \omega_c &= \int \omega\, a\abs{\Psi(a\omega)}^2\dd\omega = \frac{1}{a}\int u\abs{\Psi(u)}^2\dd u = \frac{\omega_0}{a}, \\
+    D_\omega^2 &= \int \left(\omega - \frac{\omega_0}{a}\right)^2 a\abs{\Psi(a\omega)}^2\dd\omega
+                = \frac{1}{a^2}\int (u - \omega_0)^2\abs{\Psi(u)}^2\dd u = \frac{D_0^2}{a^2}.
+  \end{align}
+  于是频域带宽与中心频率之比恒定：
+  \begin{equation}
+    \frac{D_\omega}{\omega_c} = \frac{D_0}{\omega_0} = \text{constant} \qquad (\text{Constant-}Q).
+  \end{equation}
+\end{proposition}
+
+尺度因子 $a$ 越大，小波在时域越宽、频域中心频率 $\omega_c = \omega_0/a$ 越低且频带越窄（频率分辨率高）；$a$ 越小则相反（高频时间分辨率高）。图~\ref{fig:tf-tiling} 对比了时域序列、傅里叶变换、STFT 与小波变换的时频网格划分。
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/fig_ch3_tf_tiling}
+  \caption{四种信号表示方法的时频分辨率网格对比（小波变换两个阴影格面积相等，体现高频窄时宽、低频窄频宽的恒定 $Q$ 特性）}
+  \label{fig:tf-tiling}
+\end{figure}
+
+\textbf{连续小波变换（CWT）}定义为信号与小波基的内积：
+\begin{equation}
+  (\mathrm{CWT}\,x)(a,b) = \inner{x}{\psi_{a,b}}
+  = \frac{1}{\sqrt{a}}\int_{-\infty}^{\infty} x(t)\,\psi^*\!\left(\frac{t-b}{a}\right)\dd t
+  = \frac{1}{2\pi}\inner{X}{\Psi_{a,b}}.
+\end{equation}
+为保证存在逆变换，母小波须满足零均值与容许性条件（admissibility condition）：
+\begin{equation}
+  \int_{-\infty}^{\infty} \psi(t)\dd t = 0, \qquad
+  C_\psi = \int_{0}^{\infty} \frac{\abs{\Psi(\omega)}^2}{\omega}\dd\omega < \infty.
+\end{equation}
+对于常见实小波 $\psi(t)$，CWT 可直接改写为卷积形式
+\begin{equation}
+  (\mathrm{CWT}\,x)(a,b) = \frac{1}{\sqrt{a}}\left[x(b) * \psi\!\left(-\frac{b}{a}\right)\right],
+\end{equation}
+即从滤波器组视角看，CWT 等价于用不同尺度 $a$ 对应的恒定 $Q$ 带通滤波器组对信号并行滤波。
+
+\subsection{离散小波变换（DWT）与多分辨率分析}
+
+CWT 的连续参数 $(a,b)$ 信息冗余极高。最常用的离散化方案是\textbf{二进网格（dyadic）}离散化：取 $a = 2^j$、$b = k 2^j$（$j,k\in\ZZ$），得到离散小波函数族
+\begin{equation}
+  \psi_{j,k}(t) = 2^{-j/2}\,\psi(2^{-j}t - k).
+\end{equation}
+若 $\{\psi_{j,k}(t)\}_{j,k\in\ZZ}$ 构成 $L_2(\RR)$ 的归一化正交基，任意信号可无失真重构为
+\begin{equation}
+  x(t) = \sum_{j}\sum_{k} C(j,k)\,\psi_{j,k}(t), \qquad C(j,k) = \inner{x(t)}{\psi_{j,k}(t)}.
+\end{equation}
+
+固定尺度 $j$，将 $\psi_{j,k}(t)$（$k\in\ZZ$）张成的子空间记为\textbf{细节子空间} $W_j$，则 $\sum_k C(j,k)\psi_{j,k}(t)$ 即 $x(t)$ 在 $W_j$ 上的投影，不同尺度 $j$ 的 $W_j$ 彼此两两正交。进一步定义\textbf{逼近子空间} $V_j$ 为所有比 $j$ 更粗尺度（更低频）细节空间的直和：
+\begin{equation}
+  V_j = W_{j+1} \oplus W_{j+2} \oplus W_{j+3} \oplus \cdots = V_{j+1} \oplus W_{j+1}.
+\end{equation}
+可见 $V_{j+1} \subset V_j$，下标 $j$ 越大，对应尺度 $a=2^j$ 越大、频带越低、空间越小（基越少）；当 $j\to 0$（或连续极限 $j\to -\infty$，数字信号受 Nyquist 采样率限制取至 $j=0$）时逼近全空间。
+
+若 $V_j$ 中同样存在按二进规律伸缩平移的归一化正交基——\textbf{尺度函数（scaling function）}
+\begin{equation}
+  \phi_{j,k}(t) = 2^{-j/2}\,\phi(2^{-j}t - k),
+\end{equation}
+则离散小波变换完全等价于\textbf{多分辨率分析（Multi-Resolution Analysis, MRA）}。图~\ref{fig:mra-venn} 展示了子空间 $V_j$ 与正交细节补空间 $W_j$ 的嵌套关系。
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/fig_ch3_mra_venn}
+  \caption{多分辨率分析（MRA）中逼近子空间 $V_j$ 与细节子空间 $W_j$ 的嵌套直和关系}
+  \label{fig:mra-venn}
+\end{figure}
+
+\begin{remark}[$W_j$ 与 $V_j$ 基底正交性的区别]
+  $W_j$ 的基是 $\psi_{j,k}(t)$，\textbf{不同尺度 $j$ 对应的基之间相互正交}；而 $V_j$ 的基是 $\phi_{j,k}(t)$，同一尺度 $j$ 内按 $k$ 正交，但\textbf{不同尺度 $j$ 之间并不正交}（因为大 $j$ 空间的基包含在小 $j$ 空间中，可由小 $j$ 的基线性表出）。
+\end{remark}
+
+最简单的 MRA 例子是 \textbf{Haar 小波}：
+\begin{equation}
+  \phi(t) =
+  \begin{cases}
+    1, & 0 \le t < 1, \\
+    0, & \text{其他},
+  \end{cases}
+  \qquad
+  \psi(t) =
+  \begin{cases}
+    1,  & 0 \le t < \frac{1}{2}, \\
+    -1, & \frac{1}{2} \le t < 1, \\
+    0,  & \text{其他}.
+  \end{cases}
+\end{equation}
+Haar 尺度函数的逐层逼近（approximation）在直观上类似于 DSP 中的\textbf{零阶抽样保持}。
+
+由于 $V_{j+1}\subset V_j$ 且 $W_{j+1}\subset V_j$，更粗一层的尺度函数 $\phi_{j+1,0}(t)$ 与小波函数 $\psi_{j+1,0}(t)$ 均可由 $V_j$ 的正交基 $\{\phi_{j,k}(t)\}$ 展开，此即\textbf{二尺度差分方程}：
+\begin{equation}
+  \phi_{j+1,0}(t) = \sum_{k\in\ZZ} h_0(k)\,\phi_{j,k}(t), \qquad
+  \psi_{j+1,0}(t) = \sum_{k\in\ZZ} h_1(k)\,\phi_{j,k}(t),
+\end{equation}
+其中展开系数为内积 $h_0(k) = \inner{\phi_{j+1,0}}{\phi_{j,k}}$、$h_1(k) = \inner{\psi_{j+1,0}}{\phi_{j,k}}$。将定义代入并做换元 $u = 2^{-j}t$ 易知，\textbf{$h_0(k)$ 与 $h_1(k)$ 完全与尺度 $j$ 无关}，仅取决于所选母小波/尺度函数本身。
+
+从频率物理意义看，$V_{j+1}$ 的基比 $V_j$ 更偏“低频”，故 $h_0(k)$ 扮演\textbf{低通滤波器}角色；而 $W_{j+1}$ 代表 $V_j$ 中被剥离出的高频细节，故 $h_1(k)$ 扮演\textbf{高通滤波器}角色。由基底正交性可推出 $H_0(z), H_1(z)$ 恰好满足前述 CQMF 滤波器组方程：
+\begin{equation}
+  \begin{cases}
+    H_0(z)H_0(z^{-1}) + H_0(-z)H_0(-z^{-1}) = 2, \\
+    H_1(z)H_1(z^{-1}) + H_1(-z)H_1(-z^{-1}) = 2, \\
+    H_0(z)H_1(z^{-1}) + H_0(-z)H_1(-z^{-1}) = 0.
+  \end{cases}
+\end{equation}
+
+\subsection{Mallat 快速小波分解与重构算法}
+
+记信号 $x(t)$ 在逼近空间 $V_j$ 与细节空间 $W_j$ 中的投影展开系数分别为 $a_j(k) = \inner{x}{\phi_{j,k}}$（approximation）和 $d_j(k) = \inner{x}{\psi_{j,k}}$（detail）。Mallat 算法利用尺度间的嵌套投影关系，避免了直接计算连续积分，将离散小波变换化为纯离散卷积与重采样运算。
+
+\begin{derivproof}[Mallat 分解公式推导（对应 MATLAB 函数 \texttt{dwt}）]
+  因 $V_{j+1}\subset V_j$，将 $x(t)$ 投影到 $V_{j+1}$ 等价于先投影到 $V_j$ 再投影到 $V_{j+1}$：
+  $\sum_{k} a_{j+1}(k)\phi_{j+1,k}(t) = \sum_{n} a_j(n) \sum_{k} \inner{\phi_{j,n}}{\phi_{j+1,k}} \phi_{j+1,k}(t)$。
+  比较两端基底系数，对实小波写出积分形式，并做平移变量代换 $2^{-(j+1)}u = 2^{-(j+1)}t - k$（即 $u = t - 2^{j+1}k$，$\dd u = \dd t$，且 $2^{-j}t - n = 2^{-j}u - (n-2k)$）：
+  \begin{align*}
+    a_{j+1}(k) &= \sum_{n} a_j(n) \inner{\phi_{j,n}}{\phi_{j+1,k}}
+                = \sum_{n} a_j(n) \int 2^{-j/2}\phi(2^{-j}t - n)\cdot 2^{-(j+1)/2}\phi\bigl(2^{-(j+1)}t - k\bigr)\dd t \\
+               &= \sum_{n} a_j(n) \int 2^{-j/2}\phi\bigl(2^{-j}u - (n-2k)\bigr)\cdot 2^{-(j+1)/2}\phi\bigl(2^{-(j+1)}u\bigr)\dd u \\
+               &= \sum_{n} a_j(n) \inner{\phi_{j,n-2k}}{\phi_{j+1,0}}.
+  \end{align*}
+  在实小波情形下内积满足交换对称性，且有 $\inner{\phi_{j+1,0}}{\phi_{j,n-2k}} = h_0(n-2k)$；同理对细节空间 $W_{j+1}$ 有 $\inner{\psi_{j+1,0}}{\phi_{j,n-2k}} = h_1(n-2k)$。由此得到 \textbf{Mallat 分解递推式}：
+  \begin{equation}
+    a_{j+1}(k) = \sum_{n\in\ZZ} a_j(n)\, h_0(n - 2k), \qquad
+    d_{j+1}(k) = \sum_{n\in\ZZ} a_j(n)\, h_1(n - 2k).
+  \end{equation}
+\end{derivproof}
+
+\begin{derivproof}[Mallat 重构公式推导（对应 MATLAB 函数 \texttt{idwt}）]
+  由直和分解 $V_j = V_{j+1}\oplus W_{j+1}$，将 $V_{j+1}$ 与 $W_{j+1}$ 上的展开再投影回 $V_j$：
+  \begin{equation*}
+    \sum_{k} a_j(k)\phi_{j,k}(t)
+    = \sum_{k} \left[\sum_{n} a_{j+1}(n)\inner{\phi_{j+1,n}}{\phi_{j,k}} + \sum_{n} d_{j+1}(n)\inner{\psi_{j+1,n}}{\phi_{j,k}}\right]\phi_{j,k}(t).
+  \end{equation*}
+  直接利用前一步算得的内积结果（注意指标 $k$ 与 $n$ 位置互换），即得 \textbf{Mallat 重构递推式}：
+  \begin{equation}
+    a_j(k) = \sum_{n\in\ZZ} a_{j+1}(n)\, h_0(k - 2n) + \sum_{n\in\ZZ} d_{j+1}(n)\, h_1(k - 2n).
+  \end{equation}
+\end{derivproof}
+
+\begin{remark}[Mallat 算法的滤波器组实现与工程细节]
+  \begin{itemize}
+    \item \textbf{分解即滤波加抽取}：令 $\tilde{h}_0(k) = h_0(-k)$、$\tilde{h}_1(k) = h_1(-k)$（分别对应 MATLAB 中的低通分解滤波器 \texttt{Lo\_D} 与高通分解滤波器 \texttt{Hi\_D}），则 $a_{j+1}(k) = (a_j * \tilde{h}_0)(2k)$、$d_{j+1}(k) = (a_j * \tilde{h}_1)(2k)$，即卷积后接 $2$ 倍降采样。
+    \item \textbf{重构即插零加滤波}：将 $a_{j+1}(n), d_{j+1}(n)$ 先做 $2$ 倍插零升采样，再分别与 $h_0(k), h_1(k)$ 卷积后相加即还原 $a_j(k)$。这种逐级下采样提取粗粒度逼近并保留同级高频细节、再逐级上采样融合细节重构的对称拓扑，与深度学习中的 \textbf{U-Net} 编码--跳跃连接--解码结构高度相似。
+    \item \textbf{实操初始化}：离散变换时通常直接取原始采样序列作为最细尺度输入 $a_0(n) = x(n)$；滤波器系数 $h_0, h_1$ 与信号本身无关，仅由小波类型决定；若信号长度为 $2^N$，最高可分解至第 $N$ 阶。
+  \end{itemize}
+\end{remark}
+
+时频分析在音频声学中的典型应用涵盖：音频信号可视化分析、变换域滤波（盲源分离 BSS、语音增强 SE、去混响、听觉场景分析）、声学特征提取、声学无损检测以及音频数据压缩。

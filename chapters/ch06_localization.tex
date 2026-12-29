@@ -1,0 +1,344 @@
+% ============================================================================
+% ch06_localization.tex —— 第 6 章 基于传声器阵列的声源定位
+% 对应手写笔记 P53--P60 及 Sec. 6 PPT
+% ============================================================================
+\chapter{基于传声器阵列的声源定位}
+\label{ch:localization}
+
+\section{声源定位背景与基本策略}
+
+\textbf{声源定位（Sound Source Localization, SSL）}旨在估计声源的空间位置，其中远场条件下尤以\textbf{波达方向估计（Direction of Arrival, DOA）}最为常见。应用场景涵盖会议系统说话人跟踪、智能音箱与机器人听觉交互、交通鸣笛检测及水声定位等。
+
+人耳实现空间听觉定位综合利用了五类线索：双耳时间差（ITD）、双耳声级差（ILD）、人头相关传递函数（HRTF）、房间混响（reverberation）以及对声源特征的先验知识。值得注意的是，人耳对正前方声源方位变化的灵敏度明显高于两侧，几何根源在于传播时间差 $\tau \propto \sin\theta$ 在 $\theta=0$ 附近的导数 $\cos\theta$ 最大。
+
+\paragraph{空间定位的几何约束}
+在三维空间点声源假设下，一对传声器测得的到达时间差 $\Delta\tau$ 对应声源到两传声器的距离差为常数，平面上为双曲线、三维空间中决定一张旋转双曲面。要唯一确定三维空间中一点声源的坐标，至少需要 3 张独立双曲面相交，因此\textbf{至少需要 4 个非共面传声器}。
+
+传声器阵列声源定位主要有三大类基本策略：
+\begin{enumerate}
+  \item \textbf{波束扫描法（Steered Response Power, SRP）}：可视作波束形成的逆操作——采用第~\ref{ch:array} 章任意波束设计对空间角度 $\theta$ 逐点扫描，以阵列输出功率最大处作为声源估计方向。
+  \item \textbf{基于到达时间差的方法（Time Delay of Arrival, TDOA）}：先估计阵元间的相对传播时延，再结合阵列几何反推方位或位置。
+  \item \textbf{空间谱估计（Spatial Spectrum Estimation）}：利用阵列接收信号的二阶统计量（空间自相关矩阵）及其特征子空间结构构造高分辨空间谱，代表算法为 MVDR、MUSIC 与 ESPRIT。
+\end{enumerate}
+
+% ----------------------------------------------------------------------------
+\section{基于时延估计（TDOA）的方法：GCC-PHAT 与 SRP-PHAT}
+
+\subsection{双阵元互相关与广义互相关（GCC-PHAT）}
+
+单声源条件下，第 $i$ 号传声器的接收信号一般可建模为 $x_i(t) = h_i(t)*s(t) + v_i(t)$（$h_i$ 为声学传递路径，$v_i$ 为背景噪声）。在远场平面波且高信噪比近似下（忽略混响多径、幅度衰减及背景噪声），模型简化为纯时延：
+\begin{equation}
+  x_i(t) \approx s(t - \tau_i) \xleftrightarrow{\mathrm{FT}} X_i(\omega) = S(\omega) e^{-j\omega\tau_i},
+\end{equation}
+其中对均匀线阵有 $\tau_i = \frac{d_i\sin\theta}{c}$。一旦估出相对时延 $\tau_{ik} = \tau_i - \tau_k$，即可反解入射角 $\theta$。
+
+考察任意两阵元 $(i, k)$ 的互相关函数（隐含分帧短时平稳遍历假设）：
+\begin{equation}
+  r_{ik}(\tau) = \E\bigl[x_i(t)x_k(t-\tau)\bigr] = \int x_i(t)x_k(t-\tau)\dd t
+  = \int s(t-\tau_i)s(t-\tau_k-\tau)\dd t = r_{ss}\bigl(\tau_i - \tau_k - \tau\bigr).
+\end{equation}
+由自相关函数在零滞后处取得全局极大值的性质可知，$r_{ik}(\tau)$ 在 $\tau = \tau_i - \tau_k$ 处出现峰值，从而将 TDOA 估计转化为互相关寻峰问题。
+
+注意到互相关等价于卷积 $r_{ik}(\tau) = x_i(\tau) * x_k(-\tau)$，变换至频域即为互功率谱 $R_{ik}(\omega) = X_i(\omega)X_k^*(\omega)$。转到频域计算既可借助 FFT 加速，又便于在各个频点引入加权函数 $\Psi_{ik}(\omega)$ 改善抗混响和抗噪统计性能，由此定义\textbf{广义互相关（Generalized Cross-Correlation, GCC）}：
+\begin{equation}
+  \hat{r}_{ik}(\tau) = \int \Psi_{ik}(\omega)\, X_i(\omega)X_k^*(\omega)\, e^{j\omega\tau}\dd\omega.
+\end{equation}
+
+最常用的加权方式为\textbf{相位变换加权（Phase Transform, PHAT）}，相应算法简称 \textbf{GCC-PHAT}：
+\begin{equation}
+  \Psi_{ik}^{\mathrm{PHAT}}(\omega) = \frac{1}{\abs{X_i(\omega)X_k^*(\omega)}}.
+\end{equation}
+\begin{remark}[PHAT 加权的物理作用]
+  PHAT 加权将互功率谱的幅值在所有频点上强行归一化为 $1$（频谱白化），仅保留包含时延信息的相位差 $e^{-j\omega(\tau_i-\tau_k)}$。依据傅里叶变换对 $\delta(\tau-\Delta\tau)\leftrightarrow e^{-j\omega\Delta\tau}$，平坦宽阔的频域幅度谱使时域互相关峰值显著锐化为接近冲激函数的尖峰，从而大幅提升时延估计的分辨率与抗混响能力。
+\end{remark}
+
+\subsection{多阵元推广与 SRP-PHAT}
+
+对于 $M$ 元阵列，将所有阵元对 $(i,k)$ 的 GCC 求和即可降低估计方差（类似第~\ref{ch:psd} 章功率谱估计中的分段平均）。由于不同阵元对间距不同、峰值对应的相对时延 $\tau$ 各不相同，直接以共同的声源候选方位 $\theta$ 作为扫描自变量，令每对阵元在几何理论时延差 $\tau_i(\theta)-\tau_k(\theta)$ 处取值并累加：
+\begin{equation}
+  \hat{r}(\theta) = \sum_{i=0}^{M-1}\sum_{k=0}^{M-1} \int \Psi_{ik}(\omega)\, X_i(\omega)X_k^*(\omega)\, e^{j\omega[\tau_i(\theta)-\tau_k(\theta)]}\dd\omega.
+\end{equation}
+代入 PHAT 权值 $\Psi_{ik}(\omega) = \frac{1}{\abs{X_i(\omega)}\abs{X_k(\omega)}}$，二重求和恰可完全因式分解为模平方形式：
+\begin{align}
+  \hat{r}(\theta)
+  &= \sum_{i=0}^{M-1}\sum_{k=0}^{M-1}\int \frac{X_i(\omega)}{\abs{X_i(\omega)}}e^{j\omega\tau_i(\theta)}\cdot\frac{X_k^*(\omega)}{\abs{X_k(\omega)}}e^{-j\omega\tau_k(\theta)}\dd\omega \nonumber \\
+  &= \int \abs{\sum_{i=0}^{M-1} \frac{X_i(\omega)}{\abs{X_i(\omega)}} e^{j\omega\tau_i(\theta)}}^2 \dd\omega.
+\end{align}
+令归一化信号矢量与延时求和权值分别为
+\begin{equation}
+  \tilde{\vect{x}}(\omega) = \left[\frac{X_0(\omega)}{\abs{X_0(\omega)}},\,\dots,\,\frac{X_{M-1}(\omega)}{\abs{X_{M-1}(\omega)}}\right]\!\T, \qquad
+  \vect{w}(\omega,\theta) = \left[1,\, e^{j\omega\tau_1(\theta)},\, \dots,\, e^{j\omega\tau_{M-1}(\theta)}\right]\!\T,
+\end{equation}
+上式正是白化后信号经宽带 DS 波束扫描所得输出功率积分！因此该算法本质上等价于波束扫描法，称为 \textbf{SRP-PHAT}。工程中遍历候选方位 $\theta$ 寻找 $\hat{r}(\theta)$ 极大值即可定位声源。
+
+% ----------------------------------------------------------------------------
+\section{基于空间谱估计的 DOA 算法}
+
+\subsection{窄带多源信号模型与子空间分解}
+
+考虑中心频率为 $\omega$（波数 $k=\omega/c$）的窄带远场场景，均匀线阵的导向向量为
+\begin{equation}
+  \vect{g}(\theta) = \bigl[1,\, e^{-ikd\sin\theta},\, \dots,\, e^{-i(M-1)kd\sin\theta}\bigr]\T \in \CC^M.
+\end{equation}
+当空间存在 $L$ 个（$L < M$）来自不同方向 $\theta_0, \theta_1, \dots, \theta_{L-1}$ 的窄带独立声源，且阵元叠加零均值独立同分布高斯白噪声 $\vect{v}(n)$（方差 $\sigma_v^2$）时，阵列接收信号矢量为
+\begin{equation}
+  \vect{x}(n) = \sum_{l=0}^{L-1} \alpha_l(n)\vect{g}(\theta_l) + \vect{v}(n) = \mat{G}\bvec{\alpha}(n) + \vect{v}(n),
+\end{equation}
+其中 $\mat{G} = [\vect{g}(\theta_0), \dots, \vect{g}(\theta_{L-1})] \in \CC^{M\times L}$ 为阵列流形矩阵，$\bvec{\alpha}(n) = [\alpha_0(n), \dots, \alpha_{L-1}(n)]\T$ 表示各声源随时间变化的复包络幅度。
+
+\begin{remark}[本节符号约定切换]
+  本节沿用阵列谱估计标准惯例，定义空间自相关矩阵为 $\mat{R} = \E[\vect{x}(n)\vect{x}\Herm(n)]$（而非第~\ref{ch:array} 章的 $\E[\vect{x}^*\vect{x}\T]$），相应地波束输出统一写作 $y(n) = \vect{w}\Herm\vect{x}(n)$，输出功率为 $\vect{w}\Herm\mat{R}\vect{w}$。
+\end{remark}
+
+在声源彼此独立且与噪声不相关的假设下，$\E[\bvec{\alpha}(n)\bvec{\alpha}\Herm(n)] = \diag(p_0, p_1, \dots, p_{L-1})$（$p_l = \E[\abs{\alpha_l(n)}^2]$ 为第 $l$ 个声源功率），噪声自相关矩阵 $\mat{R}_v = \E[\vect{v}(n)\vect{v}\Herm(n)] = \sigma_v^2\mat{I}$。于是阵列输入自相关矩阵分解为信号部分与噪声部分之和：
+\begin{equation}
+  \mat{R} = \E[\vect{x}(n)\vect{x}\Herm(n)]
+  = \mat{G}\diag(p_0,\dots,p_{L-1})\mat{G}\Herm + \sigma_v^2\mat{I}
+  = \sum_{l=0}^{L-1} p_l\,\vect{g}(\theta_l)\vect{g}\Herm(\theta_l) + \sigma_v^2\mat{I}
+  = \mat{R}_s + \mat{R}_v.
+\end{equation}
+
+观察 $\mat{G}$ 的元素 $\{G\}_{m,l} = e^{-imkd\sin\theta_l}$，它是典型的 \textbf{Vandermonde 矩阵}。只要 $L$ 个声源方向互不相同（且满足空间无混叠条件）并满足 $L < M$，$\mat{G}$ 必列满秩，故 $\rank(\mat{R}_s) = L$。对半正定 Hermitian 矩阵 $\mat{R}_s$ 做酉对角化并按特征值降序排列：
+\begin{equation}
+  \mat{R}_s = \mat{Q}\bmat{\Lambda}_s\mat{Q}\Herm = \sum_{l=0}^{L-1} \lambda_{s,l}\,\vect{q}_l\vect{q}_l\Herm,
+\end{equation}
+其中 $\bmat{\Lambda}_s = \diag(\lambda_{s,0},\dots,\lambda_{s,L-1}, 0, \dots, 0)$ 恰有 $L$ 个正特征值。由于 $\sigma_v^2\mat{I} = \sigma_v^2\mat{Q}\mat{Q}\Herm$，总自相关矩阵 $\mat{R}$ 与 $\mat{R}_s$ 共享同一组特征向量 $\mat{Q} = [\vect{q}_0, \dots, \vect{q}_{M-1}]$：
+\begin{equation}
+  \mat{R} = \mat{Q}\bigl(\bmat{\Lambda}_s + \sigma_v^2\mat{I}\bigr)\mat{Q}\Herm = \sum_{i=0}^{M-1}\lambda_i\vect{q}_i\vect{q}_i\Herm,
+  \qquad
+  \lambda_i =
+  \begin{cases}
+    \lambda_{s,i} + \sigma_v^2, & 0 \le i \le L-1, \\
+    \sigma_v^2,                 & L \le i \le M-1.
+  \end{cases}
+\end{equation}
+由于噪声存在，$\mat{R}$ 严格满秩正定。前 $L$ 个大特征值对应的特征向量构成\textbf{信号子空间}矩阵 $\mat{Q}_s = [\vect{q}_0,\dots,\vect{q}_{L-1}]\in\CC^{M\times L}$，它与各声源导向向量张成同一子空间 $\spn(\mat{Q}_s) = \spn(\mat{G})$；后 $M-L$ 个小特征值（全为 $\sigma_v^2$）对应的特征向量构成\textbf{噪声子空间}矩阵 $\mat{Q}_v = [\vect{q}_L,\dots,\vect{q}_{M-1}]\in\CC^{M\times(M-L)}$，两者严格正交。
+
+\subsection{常规空间谱（DS）、MVDR 与 MUSIC 空间谱}
+
+围绕 $\mat{R}$ 构造关于候选扫描角 $\theta$ 的实值函数 $P(\theta)$，若其谱峰准确对应真实声源方向，统称为\textbf{空间谱}。
+
+\paragraph{1. 常规（DS）空间谱}
+最直接的构造为
+\begin{equation}
+  P_{\mathrm{DS}}(\theta) = \vect{g}\Herm(\theta)\mat{R}\vect{g}(\theta).
+\end{equation}
+在无噪单声源（$\theta_0$）情形下，它退化为 $p_0\abs{\inner{\vect{g}(\theta)}{\vect{g}(\theta_0)}}^2$，由 Cauchy--Schwarz 不等式可知仅当 $\theta=\theta_0$ 时取极大值。其物理本质即延时求和波束扫描，受阵列瑞利限限制，主瓣较宽、多声源时空间分辨率差。
+
+\paragraph{2. MVDR（Capon）空间谱}
+将空间谱泛化为二次型 $P(\theta) = \vect{w}\Herm(\theta)\mat{R}\vect{w}(\theta)$，对每个扫描角 $\theta$ 按 MVDR 准则（单约束 LCMV）优化权值：
+\begin{equation}
+  \min_{\vect{w}} \vect{w}\Herm\mat{R}\vect{w}, \qquad \text{s.t.}\quad \vect{w}\Herm\vect{g}(\theta) = 1.
+\end{equation}
+解得最优权值 $\vect{w}(\theta) = \frac{\mat{R}^{-1}\vect{g}(\theta)}{\vect{g}\Herm(\theta)\mat{R}^{-1}\vect{g}(\theta)}$，回代输出功率即得 \textbf{MVDR 空间谱}：
+\begin{equation}
+  P_{\mathrm{MVDR}}(\theta) = \frac{1}{\vect{g}\Herm(\theta)\mat{R}^{-1}\vect{g}(\theta)}.
+\end{equation}
+当 $\theta$ 偏离真实声源方向时，MVDR 自动在干扰源方向形成深零陷以压低输出总功率，因此谱峰远比 DS 空间谱尖锐。
+
+\paragraph{3. MUSIC 空间谱（Multiple Signal Classification）}
+利用信号子空间与噪声子空间的正交性：当扫描角 $\theta$ 恰好命中任一真实声源方向 $\theta_l$ 时，$\vect{g}(\theta_l)\in\spn(\mat{Q}_s)$，理论上与噪声子空间的每一列 $\vect{q}_i$（$i=L,\dots,M-1$）均严格正交，即 $\vect{q}_i\Herm\vect{g}(\theta_l) = 0$。据此定义 \textbf{MUSIC 空间谱}：
+\begin{equation}
+  P_{\mathrm{MUSIC}}(\theta)
+  = \frac{1}{\sum_{i=L}^{M-1}\abs{\vect{q}_i\Herm\vect{g}(\theta)}^2}
+  = \frac{1}{\vect{g}\Herm(\theta)\mat{Q}_v\mat{Q}_v\Herm\vect{g}(\theta)}.
+\end{equation}
+实际中由有限样本估计 $\hat{\mat{R}}$ 并特征分解取出最小 $M-L$ 个特征值对应的特征向量组成 $\mat{Q}_v$；由于有限样本与噪声扰动，分母在声源方向处极小但不严格为零，故呈现极尖锐的超分辨谱峰而不会发散。
+
+\subsection{ESPRIT 算法：免角度扫描的旋转不变子空间法}
+
+MVDR 与 MUSIC 均需在角度空间做密集网格扫描，高角度分辨率要求下计算量极大。\textbf{ESPRIT（Estimation of Signal Parameters using Rotational Invariance Techniques）}利用均匀线阵的\textbf{平移不变性}，直接通过矩阵特征分解解析求出所有 DOA，完全省去角度遍历。
+
+\begin{derivproof}[ESPRIT 原理与旋转算子推导]
+  取流形矩阵 $\mat{G}\in\CC^{M\times L}$ 的前 $M-1$ 行构成子阵 $\mat{G}_0$，后 $M-1$ 行构成子阵 $\mat{G}_1$：
+  {\small\begin{equation*}
+    \setlength{\arraycolsep}{3pt}
+    \mat{G}_0 =
+    \begin{bmatrix}
+      1 & \cdots & 1 \\
+      e^{-ikd\sin\theta_0} & \cdots & e^{-ikd\sin\theta_{L-1}} \\
+      \vdots & & \vdots \\
+      e^{-i(M-2)kd\sin\theta_0} & \cdots & e^{-i(M-2)kd\sin\theta_{L-1}}
+    \end{bmatrix},
+    \quad
+    \mat{G}_1 =
+    \begin{bmatrix}
+      e^{-ikd\sin\theta_0} & \cdots & e^{-ikd\sin\theta_{L-1}} \\
+      e^{-i2kd\sin\theta_0} & \cdots & e^{-i2kd\sin\theta_{L-1}} \\
+      \vdots & & \vdots \\
+      e^{-i(M-1)kd\sin\theta_0} & \cdots & e^{-i(M-1)kd\sin\theta_{L-1}}
+    \end{bmatrix}.
+  \end{equation*}}
+  两个子阵严格相差一个相位旋转对角阵 $\bmat{\Phi}\in\CC^{L\times L}$：
+  \begin{equation}
+    \mat{G}_1 = \mat{G}_0\bmat{\Phi}, \qquad
+    \bmat{\Phi} = \diag\!\left(e^{-ikd\sin\theta_0},\, e^{-ikd\sin\theta_1},\, \dots,\, e^{-ikd\sin\theta_{L-1}}\right).
+  \end{equation}
+  虽然 $\mat{G}$ 本身未知，但已知信号子空间特征向量矩阵 $\mat{Q}_s\in\CC^{M\times L}$ 与 $\mat{G}$ 张成完全相同的 $L$ 维子空间，故必存在唯一的 $L\times L$ 可逆基底变换矩阵 $\mat{C}$ 满足 $\mat{Q}_s = \mat{G}\mat{C}$。同样截取 $\mat{Q}_s$ 的前 $M-1$ 行与后 $M-1$ 行记为 $\mat{Q}_{s0}, \mat{Q}_{s1}\in\CC^{(M-1)\times L}$，则
+  \begin{equation*}
+    \mat{Q}_{s0} = \mat{G}_0\mat{C}, \qquad
+    \mat{Q}_{s1} = \mat{G}_1\mat{C} = \mat{G}_0\bmat{\Phi}\mat{C} = \mat{Q}_{s0}\bigl(\mat{C}^{-1}\bmat{\Phi}\mat{C}\bigr).
+  \end{equation*}
+  定义相似变换矩阵 $\bmat{\Psi} = \mat{C}^{-1}\bmat{\Phi}\mat{C} \in \CC^{L\times L}$，即得核心关系式
+  \begin{equation}
+    \mat{Q}_{s1} = \mat{Q}_{s0}\bmat{\Psi}.
+    \label{eq:esprit-eq}
+  \end{equation}
+  由于 $\bmat{\Psi}$ 与对角阵 $\bmat{\Phi}$ 相似，\textbf{$\bmat{\Psi}$ 的 $L$ 个特征值恰好就是 $\bmat{\Phi}$ 的对角元 $e^{-ikd\sin\theta_l}$}！解出 $\bmat{\Psi}$ 后求其特征值并取辐角，即可一次性直接解出全部声源方位 $\theta_0,\dots,\theta_{L-1}$。
+\end{derivproof}
+
+\paragraph{矩阵超定方程 $\mat{Q}_{s0}\bmat{\Psi} = \mat{Q}_{s1}$ 的最小二乘求解}
+由于 $M-1 \ge L$，式~\eqref{eq:esprit-eq} 是未知量为矩阵 $\bmat{\Psi}$ 的超定线性方程组，其最小二乘解为
+\begin{equation}
+  \bmat{\Psi} = \mat{Q}_{s0}\pinv\mat{Q}_{s1} = (\mat{Q}_{s0}\Herm\mat{Q}_{s0})^{-1}\mat{Q}_{s0}\Herm\mat{Q}_{s1}.
+\end{equation}
+下面给出课堂推导的两种证明方法，它们在矩阵优化问题中均具通用价值：
+
+\emph{证法一（分块拉直向量化法）}：将 $\bmat{\Psi} = [\bvec{\psi}_0,\dots,\bvec{\psi}_{L-1}]$ 与 $\mat{Q}_{s1} = [\vect{q}_{s1,0},\dots,\vect{q}_{s1,L-1}]$ 按列拆开堆叠成列向量，方程重排为标准“矩阵 $\times$ 向量 $=$ 向量”形式：
+\begin{equation}
+  \underbrace{
+  \begin{bmatrix}
+    \mat{Q}_{s0} & & \\
+    & \ddots & \\
+    & & \mat{Q}_{s0}
+  \end{bmatrix}}_{\mat{Q}_{s0}'\in\CC^{(M-1)L\times L^2}}
+  \underbrace{
+  \begin{bmatrix} \bvec{\psi}_0 \\ \vdots \\ \bvec{\psi}_{L-1} \end{bmatrix}}_{\bvec{\psi}'\in\CC^{L^2}}
+  =
+  \underbrace{
+  \begin{bmatrix} \vect{q}_{s1,0} \\ \vdots \\ \vect{q}_{s1,L-1} \end{bmatrix}}_{\vect{q}_{s1}'\in\CC^{(M-1)L}}.
+\end{equation}
+利用分块对角阵求逆等于各对角块独立求逆的性质，标准向量最小二乘解直接给出每一列 $\bvec{\psi}_l = (\mat{Q}_{s0}\Herm\mat{Q}_{s0})^{-1}\mat{Q}_{s0}\Herm\vect{q}_{s1,l}$，重新按列拼接即得 $\bmat{\Psi} = (\mat{Q}_{s0}\Herm\mat{Q}_{s0})^{-1}\mat{Q}_{s0}\Herm\mat{Q}_{s1}$。
+
+\emph{证法二（Frobenius 范数与迹求导法）}：首先对实矩阵验证 $\norm{\mat{A}}_F^2 = \sum_{i,j}A_{ij}^2 = \sum_i(\mat{A}\T\mat{A})_{ii} = \tr(\mat{A}\T\mat{A})$，以及 $\tr(\mat{A}\T\mat{B}) = \sum_{i,k} A_{ki}B_{ki} \implies \frac{\partial\tr(\mat{A}\T\mat{B})}{\partial\mat{A}} = \mat{B}$（取 $\mat{B}=\mat{I}$ 即得 $\frac{\partial\tr(\mat{A})}{\partial\mat{A}}=\mat{I}$）。推广到复矩阵 Wirtinger 导数有 $\norm{\mat{A}}_F^2 = \tr(\mat{A}\Herm\mat{A})$ 与 $\frac{\partial\tr(\mat{A}\Herm\mat{B})}{\partial\mat{A}^*} = \mat{B}$。于是最小化误差 Frobenius 范数平方：
+\begin{align}
+  J(\bmat{\Psi}) &= \norm{\mat{Q}_{s1} - \mat{Q}_{s0}\bmat{\Psi}}_F^2
+                  = \tr\!\Bigl(\mat{Q}_{s1}\Herm\mat{Q}_{s1} - \bmat{\Psi}\Herm\mat{Q}_{s0}\Herm\mat{Q}_{s1} - \mat{Q}_{s1}\Herm\mat{Q}_{s0}\bmat{\Psi} + \bmat{\Psi}\Herm\mat{Q}_{s0}\Herm\mat{Q}_{s0}\bmat{\Psi}\Bigr).
+\end{align}
+对 $\bmat{\Psi}^*$ 求导置零：
+\begin{equation}
+  \frac{\partial J(\bmat{\Psi})}{\partial\bmat{\Psi}^*} = -\mat{Q}_{s0}\Herm\mat{Q}_{s1} + \mat{Q}_{s0}\Herm\mat{Q}_{s0}\bmat{\Psi} = \mat{0}
+  \implies \bmat{\Psi} = (\mat{Q}_{s0}\Herm\mat{Q}_{s0})^{-1}\mat{Q}_{s0}\Herm\mat{Q}_{s1}.
+\end{equation}
+
+% ----------------------------------------------------------------------------
+\section{球面傅里叶变换（SFT）与球谐函数}
+
+线阵存在锥面模糊（绕阵轴旋转对称），平面阵存在前后镜像模糊；而\textbf{球形传声器阵列}可实现对三维全空间波束的任意调控，构成真正意义上的三维“声学照相机”。
+
+\begin{remark}
+  因课程进度安排，本节课堂要求重点掌握\textbf{球谐函数与球面傅里叶变换（SFT）}；球阵列自由场/刚性球平面波分解及球谐域 MUSIC 定位内容据 2024 年课程课件整理于第~\ref{sec:spherical-ext} 节供拓展查阅。
+\end{remark}
+
+\subsection{从 Helmholtz 方程到球谐函数}
+
+三维频域波动方程即 Helmholtz 方程 $\nabla^2 u + k^2 u = 0$，本质上是拉普拉斯算子 $\nabla^2$ 的特征值问题。从一维到球面，不同几何流形及其边界条件决定了不同的正交本征函数系：
+\begin{itemize}
+  \item \textbf{一维无限直线}：$\nabla^2 = \frac{\dd^2}{\dd x^2}$，本征函数为 $e^{imx}$（$m\in\RR$，\textbf{连续谱}，对应傅里叶变换）；
+  \item \textbf{单位圆周}：$\nabla^2 = \frac{\dd^2}{\dd\varphi^2}$ 附加周期边界条件，本征函数为 $e^{im\varphi}$（$m\in\ZZ$，\textbf{离散谱}，对应傅里叶级数）；
+  \item \textbf{单位球面 $S^2$}（坐标系见图~\ref{fig:spherical-coord}）：角向拉普拉斯算子的离散正交本征函数即\textbf{球谐函数（Spherical Harmonics）} $Y_n^m(\theta,\varphi)$。
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/fig_ch6_spherical_coord}
+  \caption{球坐标系 $(r,\theta,\varphi)$ 定义及与直角坐标的转换关系}
+  \label{fig:spherical-coord}
+\end{figure}
+
+对阶数 $n = 0, 1, 2, \dots$ 与次数 $m = -n, \dots, n$，复球谐函数定义为
+\begin{equation}
+  Y_n^m(\theta,\varphi) = \sqrt{\frac{2n+1}{4\pi}\frac{(n-m)!}{(n+m)!}}\, P_n^m(\cos\theta)\, e^{im\varphi},
+  \label{eq:spherical-harmonics}
+\end{equation}
+其中 $P_n^m(x)$ 为缔合 Legendre（Associated Legendre）函数，由 Legendre 多项式 $P_n(x)$ 依次求导得到：
+\begin{gather}
+  P_n(x) = \frac{1}{2^n n!}\frac{\dd^n}{\dd x^n}(x^2-1)^n, \\
+  P_n^m(x) = (-1)^m (1-x^2)^{m/2}\frac{\dd^m}{\dd x^m}P_n(x)\quad (m\ge 0), \qquad
+  P_n^{-m}(x) = (-1)^m \frac{(n-m)!}{(n+m)!}P_n^m(x).
+\end{gather}
+式~\eqref{eq:spherical-harmonics} 中的根号项为\textbf{归一化因子}，它直接来源于方位角复指数与缔合 Legendre 函数的正交积分：
+\begin{equation}
+  \int_0^{2\pi} e^{im\varphi}e^{-im'\varphi}\dd\varphi = 2\pi\delta_{mm'}, \qquad
+  \int_{-1}^{1} P_n^m(x)P_{n'}^m(x)\dd x = \frac{2}{2n+1}\frac{(n+m)!}{(n-m)!}\delta_{nn'}.
+\end{equation}
+两者乘积恰将归一化常数配平，使球谐函数在单位球面 $S^2$ 上满足\textbf{标准正交性}与\textbf{共轭对称性}：
+\begin{align}
+  \int_0^{2\pi}\int_0^{\pi} Y_n^m(\theta,\varphi)\, Y_{n'}^{m'*}(\theta,\varphi)\sin\theta\dd\theta\dd\varphi &= \delta_{nn'}\delta_{mm'}, \\
+  Y_n^{m*}(\theta,\varphi) &= (-1)^m Y_n^{-m}(\theta,\varphi).
+\end{align}
+工程中亦常将正负 $m$ 组合写成实球谐函数形式（$m>0$ 取 $\sqrt{2}\cos(m\varphi)$，$m=0$ 取 $1$，$m<0$ 取 $\sqrt{2}\sin(\abs{m}\varphi)$）。
+
+\subsection{球面傅里叶变换（SFT）及其性质}
+
+单位球面上任意平方可积函数 $f(\theta,\varphi)\in L_2(S^2)$ 都可由球谐函数完备展开，构成\textbf{球面傅里叶变换（Spherical Fourier Transform, SFT）}变换对（球面积分常简记为 $\int_{\Omega\in S^2}\cdot\dd\Omega$）：
+\begin{align}
+  \text{正变换（分解）：} &\quad
+  f_{nm} = \int_0^{2\pi}\int_0^{\pi} f(\theta,\varphi)\,Y_n^{m*}(\theta,\varphi)\sin\theta\dd\theta\dd\varphi = \inner{f}{Y_n^m}, \\
+  \text{反变换（合成）：} &\quad
+  f(\theta,\varphi) = \sum_{n=0}^{\infty}\sum_{m=-n}^{n} f_{nm}\, Y_n^m(\theta,\varphi).
+\end{align}
+由于 $f\in L_2(S^2)$ 且 $\norm{Y_n^m}_2 = 1$，由 Cauchy--Schwarz 不等式 $\abs{f_{nm}} \le \norm{f}_2\norm{Y_n^m}_2 = \norm{f}_2 < \infty$ 立即保证变换系数 $f_{nm}$ 必然有界。
+
+SFT 具备与传统傅里叶变换一一对应的基本性质：
+\begin{enumerate}
+  \item \textbf{线性性}：变换关于函数线性组合保持线性。
+  \item \textbf{Parseval 关系}（能量与内积守恒，将 $f_{nm}$ 展开式代入并交换积分与求和次序即可证得）：
+  \begin{align}
+    \sum_{n=0}^{\infty}\sum_{m=-n}^{n} f_{nm} g_{nm}^* &= \int_0^{2\pi}\int_0^{\pi} f(\theta,\varphi)g^*(\theta,\varphi)\sin\theta\dd\theta\dd\varphi, \\
+    \sum_{n=0}^{\infty}\sum_{m=-n}^{n}\abs{f_{nm}}^2 &= \int_0^{2\pi}\int_0^{\pi}\abs{f(\theta,\varphi)}^2\sin\theta\dd\theta\dd\varphi.
+  \end{align}
+  \item \textbf{共轭性}：若 $g(\theta,\varphi) = f^*(\theta,\varphi)$，则 $g_{nm} = (-1)^m f_{n,-m}^*$。
+  \item \textbf{常见函数变换与完备性}：常数 $f(\theta,\varphi)=1$ 对应 $f_{nm} = \sqrt{4\pi}\delta_{n0}\delta_{m0}$；球面冲激函数 $\delta(\cos\theta-\cos\theta')\delta(\varphi-\varphi')$ 对应 $f_{nm} = Y_n^{m*}(\theta',\varphi')$，代回反变换即得球谐函数完备性关系
+  \begin{equation}
+    \sum_{n=0}^{\infty}\sum_{m=-n}^{n} Y_n^{m*}(\theta',\varphi')Y_n^m(\theta,\varphi) = \delta(\cos\theta - \cos\theta')\delta(\varphi - \varphi').
+  \end{equation}
+\end{enumerate}
+
+% ----------------------------------------------------------------------------
+\section{拓展：球阵列声场分解与定位原理（据 PPT 补充）}
+\label{sec:spherical-ext}
+
+\paragraph{1. 球坐标波动方程分离变量与径向函数}
+对球坐标波动方程作分离变量
+\begin{equation*}
+  p(r,\theta,\varphi,t) = R(r)\Theta(\theta)\Phi(\varphi)T(t),
+\end{equation*}
+时间项取 $e^{i\omega t}$，角向两方程分别导出 $e^{im\varphi}$ 与缔合 Legendre 多项式 $P_n^m(\cos\theta)$（第二类 Legendre 函数 $Q_n^m$ 在 $\cos\theta=\pm 1$ 发散故舍去），径向方程为\textbf{球贝塞尔方程}：
+\begin{equation}
+  \frac{1}{r^2}\frac{\dd}{\dd r}\!\left(r^2\frac{\dd R}{\dd r}\right) + \left[k^2 - \frac{n(n+1)}{r^2}\right]R = 0.
+\end{equation}
+其通解可由球贝塞尔函数 $j_n(kr)$ 与球诺伊曼函数 $y_n(kr)$ 线性组合，或等价地由第一、二类\textbf{球汉克尔函数} $h_n^{(1)}(kr) = j_n(kr)+iy_n(kr)$（配 $e^{i\omega t}$ 表征向内汇聚波）与 $h_n^{(2)}(kr) = j_n(kr)-iy_n(kr)$（表征向外扩散波）构成。
+
+\paragraph{2. 自由场与刚性球散射下的平面波分解}
+借助球谐函数加法定理
+\begin{equation*}
+  \sum_{m=-n}^{n} Y_n^{m*}(\theta_l,\varphi_l)Y_n^m(\theta,\varphi) = \frac{2n+1}{4\pi}P_n(\cos\vartheta),
+\end{equation*}
+入射方向为 $(\theta_l,\varphi_l)$ 的单位幅值平面波 $e^{-i\vect{k}\cdot\vect{r}}$ 在半径 $r$ 球面上的声压球谐展开为（截断至 $N$ 阶，实际只需 $N \ge \lceil kr \rceil$ 即可充分收敛）：
+\begin{equation}
+  p(k,r,\theta,\varphi) = \sum_{n=0}^{N}\sum_{m=-n}^{n} \underbrace{4\pi i^n b_n(kr) Y_n^{m*}(\theta_l,\varphi_l)}_{p_{nm}(k,r)}\, Y_n^m(\theta,\varphi),
+\end{equation}
+其中径向模态权重因子 $b_n(kr)$ 区分开放透明球（自由场）与半径为 $a$ 的刚性球散射两种阵列物理结构：
+\begin{equation}
+  b_n(kr) =
+  \begin{cases}
+    j_n(kr), & \text{透明球（open sphere）}, \\[6pt]
+    \displaystyle j_n(kr) - \frac{j_n'(ka)}{h_n^{(2)'}(ka)} h_n^{(2)}(kr), & \text{刚性球（rigid sphere）}.
+  \end{cases}
+\end{equation}
+\begin{remark}[为何实际球阵列普遍采用刚性球表面布阵]
+  在透明球情形下，球贝塞尔函数 $j_n(kr)$ 随 $kr$ 存在一系列零点，在对应频率上该阶模态增益归零，导致声场反演或球谐域波束求逆时出现严重的零点发散问题；而在半径 $a$ 的\textbf{刚性球表面（$r=a$）}布放传声器后，由 Wronskian 恒等式可得 $b_n(ka) = \frac{-i}{(ka)^2 h_n^{(2)'}(ka)}$，其模值在任意 $ka>0$ 处恒不为零，彻底规避了球贝塞尔零点难题。
+\end{remark}
+
+对多方向平面波叠加的一般声场（方向幅度分布为 $a(k,\theta_l,\varphi_l)$，其 SFT 系数为 $a_{nm}(k)$），球面声压展开系数满足简洁的一一对应关系 $p_{nm}(k,r) = 4\pi i^n a_{nm}(k) b_n(kr)$。
+
+\paragraph{3. 离散球阵列与球谐域 MUSIC 定位}
+在球面上离散布放 $M$ 个传声器位于 $(\theta_s,\varphi_s)$ 并赋予采样权重 $\alpha_s$，使离散加权正交性 $\sum_{s=0}^{M-1}\alpha_s Y_n^m(\theta_s,\varphi_s)Y_{n'}^{m'*}(\theta_s,\varphi_s) = \delta_{nn'}\delta_{mm'}$ 对 $0\le n\le N$ 成立。采用均匀分布采样（如正多面体顶点）所需阵元数最少，满足
+\begin{equation}
+  M \ge (N + 1)^2, \qquad \alpha_s = \frac{4\pi}{M}.
+\end{equation}
+于是离散 SFT 可写作矩阵形式 $\vect{p}_{nm}(k,r) = \mat{Y}\Herm\diag(\bvec{\alpha})\vect{p}(k,r)$。当存在 $L$ 个独立远场平面波源加噪声时，将 $(N+1)^2$ 维球谐域观测向量排成 $\vect{x}_{nm}(k,r) = \mat{P}_{nm}\vect{s}(k) + \vect{v}_{nm}(k)$，其自相关矩阵 $\mat{R}_{nm} = \E[\vect{x}_{nm}\vect{x}_{nm}\Herm] = \mat{Q}\bmat{\Lambda}\mat{Q}\Herm$ 与线阵情形完全同构。取出噪声子空间特征矩阵 $\mat{Q}_v$，即得三维全空间球谐域 MUSIC 空间谱：
+\begin{equation}
+  P_{\mathrm{MUSIC}}(\theta,\varphi) = \frac{1}{\vect{p}_{nm}\Herm(k,r,\theta,\varphi)\,\mat{Q}_v\mat{Q}_v\Herm\,\vect{p}_{nm}(k,r,\theta,\varphi)}.
+\end{equation}

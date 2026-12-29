@@ -1,0 +1,53 @@
+% fig_ch5_gsc.tex —— 广义旁瓣相消器（GSC）结构框图
+\begin{tikzpicture}[
+  font=\small,
+  blk/.style={draw=black!85, minimum width=1.35cm, minimum height=0.85cm, align=center, fill=notebg, line width=0.8pt},
+  sum/.style={draw=black!85, circle, minimum size=0.72cm, inner sep=0pt, line width=0.8pt, fill=white},
+  arr/.style={->, >=Stealth, line width=0.85pt},
+  vecarr/.style={->, >=Stealth, line width=1.55pt}
+]
+  % 输入与分支
+  \coordinate (xin) at (0, 1.0);
+  \coordinate (sp)  at (1.35, 1.0);
+
+  % 上支路：固定波束 w_q
+  \node[blk] (wq)  at (3.3,  1.0) {$\vect{w}_q$};
+  \node[font=\scriptsize, text=inkblue, above=2pt] at (wq.north) {固定波束（FBF）};
+
+  % 下支路：阻塞矩阵 C_a + 自适应滤波器 w_a
+  \node[blk] (Ca)  at (3.3, -1.1) {$\mat{C}_a$};
+  \node[font=\scriptsize, text=inkblue, below=3pt, align=center] at (Ca.south) {阻塞矩阵（BM）\\[-1pt]阻断期望信号};
+
+  \node[blk] (wa)  at (6.2, -1.1) {$\vect{w}_a$};
+  \node[font=\scriptsize, text=inkblue, above=10pt] at (wa.north) {自适应干扰抵消（AIC）};
+
+  % 求和节点与输出
+  \node[sum] (sum) at (8.7, 1.0) {$\Sigma$};
+  \coordinate (yout) at (10.5, 1.0);
+
+  % 粗矢量输入线与连线
+  \draw[line width=1.55pt] (xin) -- (sp) node[midway, above=3pt] {$\vect{x}(n)$};
+  \fill (sp) circle (2.0pt);
+  \draw[vecarr] (sp) -- (wq.west);
+  \draw[vecarr] (sp) |- (Ca.west);
+  \draw[vecarr] (Ca.east) -- (wa.west) node[midway, above=2pt, font=\footnotesize] {$\vect{x}'(n)$};
+
+  % 标量输出线
+  \draw[arr] (wq.east) -- (sum.west)
+    node[midway, above=2pt, font=\footnotesize] {$d(n) = \vect{w}_q\T\vect{x}(n)$}
+    node[pos=0.92, above=2pt, font=\footnotesize] {$+$};
+  \draw[arr] (wa.east) -| (sum.south)
+    node[pos=0.28, below=2pt, font=\footnotesize] {$\vect{w}_a\T\mat{C}_a\vect{x}(n)$}
+    node[pos=0.88, left=2pt, font=\footnotesize] {$-$};
+  \draw[arr] (sum.east) -- (yout) node[midway, above=2pt] {$e(n)$};
+
+  % LMS 自适应反馈虚线（避开所有文字标签）
+  \coordinate (tap) at (9.65, 1.0);
+  \fill (tap) circle (1.5pt);
+  \draw[dashed, line width=0.75pt, draw=inkred]
+    (tap) -- (9.65, -2.25) -- (5.4, -2.25) -- (5.4, -1.80);
+  \draw[->, >=Stealth, dashed, line width=0.8pt, draw=inkred]
+    (5.4, -1.80) -- (6.95, -0.56);
+  \node[font=\scriptsize, text=inkred, anchor=north] at (7.55, -2.32)
+    {LMS 自适应更新：$\vect{w}_a(n+1) = \vect{w}_a(n) + \mu e(n)\mat{C}_a\vect{x}(n)$};
+\end{tikzpicture}

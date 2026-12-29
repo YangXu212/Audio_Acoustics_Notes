@@ -1,0 +1,230 @@
+% ============================================================================
+% ch02_psd.tex —— 第 2 章 音频信号的功率谱分析
+% 对应手写笔记 P15--P19 及 Sec. 2 PPT
+% ============================================================================
+\chapter{音频信号的功率谱分析}
+\label{ch:psd}
+
+功率谱密度（PSD）刻画随机信号在频域上的功率分布。对确定性信号，直接采用傅里叶分析（配合适当窗函数）即可求得频谱；但对随机信号，实际中仅能观测到随机过程某一样本的有限长数据，因此功率谱计算本质上是一个统计\textbf{估计问题}，分为\textbf{经典谱估计}（非参数法）与\textbf{参数谱估计}（现代谱估计）两大类。
+
+% ----------------------------------------------------------------------------
+\section{经典谱估计与估计量评价}
+
+\subsection{Wiener--Khinchin 定理与周期图}
+
+对广义平稳随机过程 $x(n)$，其自相关函数为 $R_{xx}(m) = \E[x(n)x(n+m)]$。依据 \textbf{Wiener--Khinchin 定理}，功率谱定义为自相关函数的傅里叶变换：
+\begin{equation}
+  P_x(\omega) = \sum_{m=-\infty}^{\infty} R_{xx}(m) e^{-j\omega m}.
+\end{equation}
+若过程同时满足\textbf{平稳性与遍历性}，自相关与功率谱可用有限样本近似为
+\begin{equation}
+  R_{xx}(m) \approx \frac{x(m) * x(-m)}{\text{有效样本数}}, \qquad
+  P_x(\omega) \approx \frac{X(e^{j\omega})X^*(e^{j\omega})}{\text{有效样本数}}.
+\end{equation}
+于是经典谱估计催生出间接法（先估自相关再求 FT）与直接法（周期图，periodogram）两种等效极限表达式：
+\begin{equation}
+  P_x(\omega) = \sum_{m=-\infty}^{\infty} R_{xx}(m) e^{-j\omega m}
+              = \lim_{N\to\infty} \frac{1}{2N+1} \abs{\sum_{n=-N}^{N} x(n) e^{-j\omega n}}^2.
+\end{equation}
+
+\subsection{估计性能的三项基本标准}
+
+为衡量由 $N$ 点样本构造的估计量 $\hat{P}_{xx}(\omega)$ 对真实值 $P_{xx}(\omega)$ 的逼近程度，引入以下标准：
+\begin{enumerate}
+  \item \textbf{无偏估计（Unbiased estimate）}：$\E[\hat{P}_{xx}(\omega)] = P_{xx}(\omega)$。均值精确命中真值，但单次估计的方差仍可能很大。
+  \item \textbf{渐近无偏估计（Asymptotically unbiased estimate）}：$\lim_{N\to\infty}\E[\hat{P}_{xx}(\omega)] = P_{xx}(\omega)$，需足够多样本支撑。
+  \item \textbf{一致估计（Consistent estimate）}：在（渐近）无偏的基础上，均方误差随样本数趋于零：
+  \begin{equation}
+    \lim_{N\to\infty} \E\!\left[\abs{\hat{P}_{xx}(\omega) - P_{xx}(\omega)}^2\right] = 0.
+  \end{equation}
+  即均值收敛且方差得到有效抑制，这是构造实用估计量的基本目标。
+\end{enumerate}
+
+\subsection{自相关估计与周期图估计的一致性分析}
+
+设已有 $N$ 点观测数据 $x(0), x(1), \dots, x(N-1)$，自相关函数常用如下两种估计：
+\begin{align}
+  \text{方法 1（有偏估计）：} &\quad \hat{R}_{xx}^{(1)}(m) = \frac{1}{N} \sum_{n=0}^{N-\abs{m}-1} x(n)x(n+\abs{m}), \\
+  \text{方法 2（无偏估计）：} &\quad \hat{R}_{xx}^{(2)}(m) = \frac{1}{N-\abs{m}} \sum_{n=0}^{N-\abs{m}-1} x(n)x(n+\abs{m}).
+\end{align}
+注意到滞后 $\abs{m}$ 处实际可用的有效乘积项共有 $N-\abs{m}$ 个。两种估计的均值与大样本近似方差分别为：
+\begin{align}
+  \E\!\left[\hat{R}_{xx}^{(1)}(m)\right] &= \frac{N-\abs{m}}{N} R_{xx}(m), \\
+  \Var\!\left[\hat{R}_{xx}^{(1)}(m)\right] &\approx \frac{1}{N}\sum_{n=-(N-\abs{m})+1}^{N-\abs{m}-1}\bigl[\abs{R_{xx}(n)}^2 + R_{xx}(n-m)R_{xx}(n+m)\bigr], \\
+  \E\!\left[\hat{R}_{xx}^{(2)}(m)\right] &= R_{xx}(m), \\
+  \Var\!\left[\hat{R}_{xx}^{(2)}(m)\right] &\approx \frac{N}{(N-\abs{m})^2}\sum_{n=-(N-\abs{m})+1}^{N-\abs{m}-1}\bigl[\abs{R_{xx}(n)}^2 + R_{xx}(n-m)R_{xx}(n+m)\bigr].
+\end{align}
+对大多数随机过程，自相关序列是收敛的（求和项有界），因此方法 1 的方差为 $O(1/N)$、方法 2 的方差为 $O\bigl(1/(N-\abs{m})\bigr)$，在固定 $m$ 且 $N\to\infty$ 时均值均趋于 $R_{xx}(m)$ 且方差趋于 $0$——\textbf{两种自相关估计都是一致估计}（但方法 2 在 $\abs{m}$ 接近 $N$ 时分母过小、方差剧增，工程中往往优先采用方法 1）。
+
+然而，直接对方法 1 的自相关估计作傅里叶变换得到周期图 $\hat{P}_x(\omega) = \frac{1}{N}\abs{\sum_{n=0}^{N-1}x(n)e^{-j\omega n}}^2$，其统计特性却截然不同。期望为
+\begin{equation}
+  \E\!\left[\hat{P}_x(\omega)\right] = \sum_{m=-(N-1)}^{N-1} \left(1 - \frac{\abs{m}}{N}\right) R_{xx}(m) e^{-j\omega m} \xrightarrow{N\to\infty} P_x(\omega),
+\end{equation}
+说明周期图是\textbf{渐近无偏}的；但以零均值高斯随机过程为例，其方差满足
+\begin{equation}
+  \Var\!\left[\hat{P}_x(\omega)\right] = P_x^2(\omega)\left[1 + \left(\frac{\sin(\omega N)}{N\sin\omega}\right)^2\right] \xrightarrow{N\to\infty} P_x^2(\omega) \neq 0.
+\end{equation}
+
+\begin{remark}
+  周期图\textbf{不是一致估计}。不仅方差不随 $N$ 增大而衰减，而且因子 $\frac{\sin(\omega N)}{N\sin\omega}$ 随 $N$ 增大振荡频率急剧加快，导致谱图上邻近频点剧烈起伏、呈现密集锯齿状。以课堂仿真（$50\,\text{Hz}$ 与 $120\,\text{Hz}$ 双正弦叠加白噪声，$f_s=1000\,\text{Hz}$）为例：$256$ 点周期图曲线较平缓但谱峰粗钝、分辨率低；增至 $1024$ 点后谱峰变锐利、分辨能力提升，但噪底却呈现密集锯齿震荡，方差并未改善。
+\end{remark}
+
+\subsection{Bartlett 法与 Welch 法}
+
+为降低周期图方差，利用基础概率结论：$L$ 个独立同分布（i.i.d.）随机变量求算术平均，均值不变而方差降至原来的 $1/L$。由此发展出两级改进：
+\begin{enumerate}
+  \item \textbf{Bartlett 法}：将长为 $N$ 的序列划分为 $L$ 段不重叠的短序列，每段长 $M$（$N=LM$），分别用矩形窗计算周期图再取平均。方差降至 $1/L$，但单段变短导致频率分辨率下降（主瓣展宽）。
+  \item \textbf{Welch 法}：针对上述矛盾作两处改进——第一，\textbf{允许相邻分段交叠}（例如 $50\%$ 重叠），在不缩短单段窗长 $M$（保分辨率）的同时增加分段数 $L$；第二，交叠破坏了各段间的严格独立性，且矩形窗旁瓣泄漏大，故对每段数据施加平滑\textbf{窗函数} $d(n)$（如 Hanning 窗）以抑制泄漏并缓解段间相关性，最后按窗能量归一化：
+  \begin{equation}
+    \hat{P}_x^{\mathrm{Welch}}(\omega) = \frac{1}{L M U} \sum_{i=0}^{L-1} \abs{\sum_{n=0}^{M-1} x_i(n)\, d(n)\, e^{-j\omega n}}^2,
+    \qquad
+    U = \frac{1}{M}\sum_{n=0}^{M-1} d^2(n),
+  \end{equation}
+  其中 $x_i(n)$ 为第 $i$ 段截断信号，$U$ 为窗函数功率归一化因子。
+\end{enumerate}
+
+% ----------------------------------------------------------------------------
+\section{参数谱估计（现代谱估计）}
+
+经典谱估计依赖大样本平均，且加窗截断带来的频谱泄漏与分辨率受限无法从根本上回避。参数谱估计换了一个出发点：将平稳随机过程 $x(n)$ 建模为零均值、方差为 $\sigma^2$ 的白噪声 $u(n)$ 激励一个因果 LTI 系统 $H(z)$ 的输出（如图~\ref{fig:ar-model} 所示）。
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/fig_ch2_ar_model}
+  \caption{参数谱估计的随机过程生成模型}
+  \label{fig:ar-model}
+\end{figure}
+
+若能从有限观测数据 $x(n)$ 估计出系统参数 $H(z)$ 与激励方差 $\sigma^2$（两者均未知），则功率谱直接由 $P_x(e^{j\omega}) = \abs{H(e^{j\omega})}^2\sigma^2$ 解析给出，不再受窗函数截断效应制约。可选模型包括全零点 MA 模型、全极点 AR 模型和极零点 ARMA 模型。其中 \textbf{AR 模型}（Auto-Regressive）最为常用，因为其参数估计归结为线性方程组，存在高效解析/递推解法。
+
+\subsection{AR 模型与 Yule--Walker 方程}
+
+$K$ 阶 AR 模型的系统函数与差分方程为：
+\begin{equation}
+  H(z) = \frac{1}{1 + \sum_{k=1}^{K} a_k z^{-k}}, \qquad
+  x(n) = -\sum_{k=1}^{K} a_k x(n-k) + u(n).
+\end{equation}
+为求模型参数 $\{a_k\}_{k=1}^{K}$ 及白噪方差 $\sigma^2$，将差分方程两边同乘 $x(n-m)$ 并取数学期望：
+\begin{equation}
+  \E[x(n)x(n-m)] = -\sum_{k=1}^{K} a_k \E[x(n-k)x(n-m)] + \E[u(n)x(n-m)].
+\end{equation}
+因系统因果且 $u(n)$ 为白噪声，当 $m \ge 1$ 时 $x(n-m)$ 仅依赖过去的白噪激励，故 $\E[u(n)x(n-m)] = 0$；当 $m = 0$ 时 $\E[u(n)x(n)] = \E[u^2(n)] = \sigma^2$。再由实平稳过程自相关函数的偶对称性 $R_x(-k) = R_x(k)$，即得 \textbf{Yule--Walker 方程}：
+\begin{equation}
+  R_x(m) =
+  \begin{cases}
+    \displaystyle -\sum_{k=1}^{K} a_k R_x(m-k), & m \ge 1, \\[10pt]
+    \displaystyle -\sum_{k=1}^{K} a_k R_x(k) + \sigma^2, & m = 0.
+  \end{cases}
+\end{equation}
+取 $m = 0, 1, \dots, K$ 联立，可写成 $(K+1)\times(K+1)$ 阶矩阵方程：
+\begin{equation}
+  \underbrace{
+  \begin{bmatrix}
+    R_x(0) & R_x(1) & R_x(2) & \cdots & R_x(K) \\
+    R_x(1) & R_x(0) & R_x(1) & \cdots & R_x(K-1) \\
+    R_x(2) & R_x(1) & R_x(0) & \cdots & R_x(K-2) \\
+    \vdots & \vdots & \vdots & \ddots & \vdots \\
+    R_x(K) & R_x(K-1) & R_x(K-2) & \cdots & R_x(0)
+  \end{bmatrix}
+  }_{\mat{R}_x^{(K)}\text{（实对称 Toeplitz 矩阵）}}
+  \begin{bmatrix}
+    1 \\ a_1 \\ a_2 \\ \vdots \\ a_K
+  \end{bmatrix}
+  =
+  \begin{bmatrix}
+    \sigma^2 \\ 0 \\ 0 \\ \vdots \\ 0
+  \end{bmatrix}.
+  \label{eq:yule-walker-mat}
+\end{equation}
+实际中所有 $R_x(m)$ 由观测样本 $x(n)$ 估计得到，解出 $\{a_k\}$ 与 $\sigma^2$ 后，AR 功率谱估计结果为
+\begin{equation}
+  P_x(e^{j\omega}) = \frac{\sigma^2}{\abs{1 + \sum_{k=1}^{K} a_k e^{-j\omega k}}^2}.
+\end{equation}
+
+\subsection{Levinson--Durbin 递推算法}
+
+直接对 $(K+1)$ 阶矩阵求逆求解式~\eqref{eq:yule-walker-mat} 的复杂度为 $O(K^3)$。利用系数矩阵 $\mat{R}_x^{(K)}$ 的\textbf{对称 Toeplitz 结构}，可通过 \textbf{Levinson--Durbin（L-D）算法}按模型阶数从低到高逐阶递推，将计算量降至 $O(K^2)$。
+
+\begin{derivproof}[Levinson--Durbin 递推公式推导]
+  记 $\mat{R}_x^{(k)}$ 为 $(k+1)\times(k+1)$ 阶自相关矩阵。假设已求得 $k$ 阶 AR 模型的解向量 $[1,\,a_1^{(k)},\,\dots,\,a_k^{(k)}]\T$ 与预测误差方差 $\sigma^{2(k)}$。现考虑升阶至 $\mat{R}_x^{(k+1)}$：将 $k$ 阶解向量末尾补零至 $(k+2)$ 维并与 $\mat{R}_x^{(k+1)}$ 相乘，前 $k+1$ 行保持原方程不变，仅最后一行产生一个可直接算出的非零残量 $\Delta_k = R_x(k+1) + \sum_{i=1}^{k} a_i^{(k)} R_x(k+1-i)$：
+  \begin{equation*}
+    (\mathrm{I})\quad \mat{R}_x^{(k+1)}
+    \begin{bmatrix} 1 \\ a_1^{(k)} \\ \vdots \\ a_k^{(k)} \\ 0 \end{bmatrix}
+    =
+    \begin{bmatrix} \sigma^{2(k)} \\ 0 \\ \vdots \\ 0 \\ \Delta_k \end{bmatrix}.
+  \end{equation*}
+  由于 $\mat{R}_x^{(k+1)}$ 同时关于主对角线和反对角线对称（双对称 Toeplitz 阵），将方程 $(\mathrm{I})$ 左右两端的向量元素\textbf{完全倒序翻转}后等式依然成立：
+  \begin{equation*}
+    (\mathrm{II})\quad \mat{R}_x^{(k+1)}
+    \begin{bmatrix} 0 \\ a_k^{(k)} \\ \vdots \\ a_1^{(k)} \\ 1 \end{bmatrix}
+    =
+    \begin{bmatrix} \Delta_k \\ 0 \\ \vdots \\ 0 \\ \sigma^{2(k)} \end{bmatrix}.
+  \end{equation*}
+  作线性组合 $(\mathrm{I}) + \lambda_{k+1}\times(\mathrm{II})$：
+  \begin{equation*}
+    \mat{R}_x^{(k+1)}
+    \begin{bmatrix}
+      1 \\
+      a_1^{(k)} + \lambda_{k+1} a_k^{(k)} \\
+      \vdots \\
+      a_k^{(k)} + \lambda_{k+1} a_1^{(k)} \\
+      \lambda_{k+1}
+    \end{bmatrix}
+    =
+    \begin{bmatrix}
+      \sigma^{2(k)} + \lambda_{k+1}\Delta_k \\
+      0 \\
+      \vdots \\
+      0 \\
+      \Delta_k + \lambda_{k+1}\sigma^{2(k)}
+    \end{bmatrix}.
+  \end{equation*}
+  欲使该式成为 $(k+1)$ 阶 Yule--Walker 方程的解，令右端最后一项为零 $\Delta_k + \lambda_{k+1}\sigma^{2(k)} = 0$，即解得反射系数 $\lambda_{k+1} = -\Delta_k / \sigma^{2(k)}$，进而得到完整的阶次递推公式：
+  \begin{equation}
+    \begin{cases}
+      \lambda_{k+1} = -\dfrac{\Delta_k}{\sigma^{2(k)}}, \\[8pt]
+      a_i^{(k+1)} = a_i^{(k)} + \lambda_{k+1}\, a_{k+1-i}^{(k)}, & i = 1,2,\dots,k, \\[4pt]
+      a_{k+1}^{(k+1)} = \lambda_{k+1}, \\[4pt]
+      \sigma^{2(k+1)} = \sigma^{2(k)} + \lambda_{k+1}\Delta_k = \bigl(1 - \lambda_{k+1}^2\bigr)\sigma^{2(k)}.
+    \end{cases}
+  \end{equation}
+  从 $k=0$（$\sigma^{2(0)} = R_x(0)$）出发递推至 $k=K$ 即可求得全部参数，每步仅需 $O(k)$ 次乘加，总复杂度为 $O(K^2)$。
+\end{derivproof}
+
+\subsection{AR 模型与线性预测（LP）的等价性}
+
+利用过去 $K$ 个时刻的观测值对当前时刻采样做线性估计，称为 $K$ 阶前向\textbf{线性预测（Linear Prediction, LP）}：
+\begin{equation}
+  \hat{x}(n) = -\sum_{k=1}^{K} a_k x(n-k), \qquad
+  e(n) = x(n) - \hat{x}(n) = x(n) + \sum_{k=1}^{K} a_k x(n-k).
+\end{equation}
+下面分别从标量展开与向量矩阵求导两个角度说明，最小化均方预测误差 $\min_{\{a_k\}}\E[e^2(n)]$ 得到的最优预测系数严格满足 Yule--Walker 方程。
+
+\paragraph{方法一（标量展开求导）}
+展开均方预测误差：
+\begin{align}
+  \E[e^2(n)]
+  &= \E\!\left[x^2(n) + \sum_{i=1}^{K}\sum_{j=1}^{K} a_i a_j x(n-i)x(n-j) + 2\sum_{k=1}^{K} a_k x(n)x(n-k)\right] \nonumber\\
+  &= R_x(0) + \sum_{i=1}^{K}\sum_{j=1}^{K} a_i a_j R_x(i-j) + 2\sum_{k=1}^{K} a_k R_x(k).
+\end{align}
+对任意 $a_m$（$m=1,\dots,K$）求偏导置零：
+\begin{equation}
+  \frac{\partial \E[e^2(n)]}{\partial a_m} = 2\sum_{j=1}^{K} a_j R_x(m-j) + 2 R_x(m) = 0
+  \implies \sum_{j=1}^{K} a_j R_x(m-j) = -R_x(m),
+\end{equation}
+此即 $m\ge 1$ 时的 Yule--Walker 方程。将其回代至均方误差表达式中，交叉项与二次项抵消一半，得最小均方预测误差：
+\begin{equation}
+  \min \E[e^2(n)] = R_x(0) + \sum_{m=1}^{K} a_m R_x(m) = \sigma^2,
+\end{equation}
+恰好对应 $m=0$ 时的 Yule--Walker 方程。
+
+\paragraph{方法二（向量矩阵求导）}
+定义列向量 $\vect{a} = [a_1,\dots,a_K]\T$、历史数据向量 $\vect{x}(n-1) = [x(n-1),\dots,x(n-K)]\T$、自相关向量 $\vect{r} = [R_x(1),\dots,R_x(K)]\T$ 及 $K\times K$ 自相关矩阵 $\mat{R}_x = \E[\vect{x}(n-1)\vect{x}\T(n-1)]$，则
+\begin{equation}
+  \E[e^2(n)] = \E\!\left[\bigl(x(n)+\vect{a}\T\vect{x}(n-1)\bigr)^2\right]
+             = R_x(0) + 2\vect{a}\T\vect{r} + \vect{a}\T\mat{R}_x\vect{a}.
+\end{equation}
+直接求梯度 $\frac{\partial \E[e^2(n)]}{\partial\vect{a}} = 2\vect{r} + 2\mat{R}_x\vect{a} = \vect{0}$，即得 $\mat{R}_x\vect{a} = -\vect{r}$，与前述 Yule--Walker 方程完全等价。
+
+\paragraph{功率谱估计在音频声学中的典型应用}
+（1）音频信号测量与频谱分析；（2）语音编解码（如线性预测编码 LPC，利用声道全极点特性仅传输少量 AR 系数与激励残差）；（3）语音信号特征建模（提取共振峰包络与基音周期）；（4）语音增强（噪声功率谱估计）。

@@ -1,0 +1,76 @@
+% fig_ch1_algebra.tex —— 代数结构公理层级关系（群、阿贝尔群、环、交换环、域）
+\begin{tikzpicture}[
+  scale=0.89, transform shape,
+  font=\small,
+  ax/.style={minimum width=0.58cm, minimum height=0.55cm, inner sep=1pt, font=\bfseries\small},
+  axred/.style={ax, text=inkred},
+  bar/.style={draw=inkblue, line width=0.9pt},
+  vguide/.style={draw=inkblue!45, dashed, line width=0.5pt},
+  lbl/.style={font=\footnotesize\sffamily, text=inkblue, anchor=north west}
+]
+  % 顶行 12 条公理节点：加法 5 条 + 乘法 7 条
+  \node[ax]    (p1) at (0.0, 0) {C};
+  \node[ax]    (p2) at (0.7, 0) {A};
+  \node[ax]    (p3) at (1.4, 0) {N};
+  \node[ax]    (p4) at (2.1, 0) {I};
+  \node[axred] (p5) at (2.8, 0) {C};
+
+  \node[ax]    (m1) at (3.9, 0) {C};
+  \node[ax]    (m2) at (4.6, 0) {A};
+  \node[ax]    (m3) at (5.3, 0) {D};
+  \node[axred] (m4) at (6.0, 0) {D};
+  \node[ax]    (m5) at (6.7, 0) {U};
+  \node[axred] (m6) at (7.4, 0) {C};
+  \node[axred] (m7) at (8.1, 0) {I};
+
+  % 上方大括号标明 + 与 ×
+  \draw[decorate, decoration={brace, amplitude=4pt}, line width=0.7pt]
+    ($(p1.north west)+(0.05,0.08)$) -- ($(p5.north east)+(-0.05,0.08)$)
+    node[midway, above=5pt] {加法运算 $+$（5 条）};
+  \draw[decorate, decoration={brace, amplitude=4pt}, line width=0.7pt]
+    ($(m1.north west)+(0.05,0.08)$) -- ($(m7.north east)+(-0.05,0.08)$)
+    node[midway, above=5pt] {乘法运算 $\times$（7 条）};
+
+  % 乘法交换律与逆元标注（移至右侧空白区，避免与上方大括号文字相碰）
+  \node[font=\scriptsize, text=inkred, anchor=west] (mc) at (8.85, 0.35) {乘法交换律};
+  \node[font=\scriptsize, text=inkred, anchor=west] (mi) at (8.85, -0.25) {非零元乘法逆元 ($\mathbb{K}\setminus\{0\}$)};
+  \draw[->, >=Stealth, draw=inkred!80, line width=0.5pt] (m6.south east) -- (7.75, -0.35) -- (8.55, 0.35) -- (mc.west);
+  \draw[->, >=Stealth, draw=inkred!80, line width=0.5pt] (m7.east) -- (8.55, -0.25) -- (mi.west);
+
+  % 五层累积横线 + 竖直虚线对齐
+  \coordinate (x0) at (-0.28, 0);
+  \coordinate (x1) at (2.45, 0);
+  \coordinate (x2) at (3.35, 0);
+  \coordinate (x3) at (7.05, 0);
+  \coordinate (x4) at (7.75, 0);
+  \coordinate (x5) at (8.45, 0);
+
+  % 竖直辅助虚线
+  \draw[vguide] (x1 |- 0,-0.30) -- (x1 |- 0,-0.75);
+  \draw[vguide] (x2 |- 0,-0.30) -- (x2 |- 0,-1.40);
+  \draw[vguide] (x3 |- 0,-0.30) -- (x3 |- 0,-2.05);
+  \draw[vguide] (x4 |- 0,-0.30) -- (x4 |- 0,-2.70);
+  \draw[vguide] (x5 |- 0,-0.30) -- (x5 |- 0,-3.35);
+
+  % 1. group
+  \draw[bar] (x0 |- 0,-0.75) -- (x1 |- 0,-0.75);
+  \node[lbl] at ($(x0 |- 0,-0.75)+(0.05,-0.02)$) {群（group）};
+
+  % 2. Abelian group
+  \draw[bar] (x0 |- 0,-1.40) -- (x2 |- 0,-1.40);
+  \node[lbl] at ($(x0 |- 0,-1.40)+(0.05,-0.02)$) {阿贝尔群 / 交换群（Abelian group）};
+
+  % 3. ring
+  \draw[bar] (x0 |- 0,-2.05) -- (x3 |- 0,-2.05);
+  \node[lbl] at ($(x0 |- 0,-2.05)+(0.05,-0.02)$) {环（ring）};
+
+  % 4. commutative ring
+  \draw[bar] (x0 |- 0,-2.70) -- (x4 |- 0,-2.70);
+  \node[lbl] at ($(x0 |- 0,-2.70)+(0.05,-0.02)$) {交换环（commutative ring）};
+  \node[font=\footnotesize, anchor=west, text=inkgray] at (8.7, -2.70) {例：整数环 $\ZZ$};
+
+  % 5. field
+  \draw[bar] (x0 |- 0,-3.35) -- (x5 |- 0,-3.35);
+  \node[lbl] at ($(x0 |- 0,-3.35)+(0.05,-0.02)$) {域（field）};
+  \node[font=\footnotesize, anchor=west, text=inkgray] at (8.7, -3.35) {例：$\QQ,\,\RR,\,\CC$};
+\end{tikzpicture}

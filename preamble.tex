@@ -1,0 +1,173 @@
+% ============================================================================
+% preamble.tex —— 《音频声学》课程笔记排版样式与数学宏定义
+% 风格定位：克制、规范的理工科讲义/笔记版式，避免花哨装饰
+% ============================================================================
+
+\usepackage[a4paper, top=2.4cm, bottom=2.4cm, left=2.5cm, right=2.5cm, headheight=24pt]{geometry}
+\usepackage{amsmath, amssymb, amsthm, mathtools}
+\usepackage{bm}
+\usepackage{mathrsfs}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta, positioning, calc, patterns, decorations.pathreplacing, shapes.geometric, fit, backgrounds}
+\usepackage[framemethod=TikZ]{mdframed}
+\usepackage[colorlinks=true,
+            linkcolor=inkblue,
+            citecolor=inkblue,
+            urlcolor=inkblue,
+            bookmarksnumbered=true,
+            pdfstartview=FitH]{hyperref}
+
+% -------------------- 克制的学术单色调色板 --------------------
+\definecolor{inkblue}{HTML}{1B3A5C}     % 主强调色：深墨蓝（标题线、链接、图表主线）
+\definecolor{inkred}{HTML}{8C2D2D}      % 辅助色：暗砖红（仅用于图表对比曲线/关键曲线）
+\definecolor{inkgray}{HTML}{555555}     % 次要灰（页眉页脚、辅助标注）
+\definecolor{rulegray}{HTML}{CCCCCC}    % 细分割线
+\definecolor{notebg}{HTML}{F7F8FA}      % 极淡底灰（仅用于少量手写注记与例题环境）
+
+% -------------------- 字体与行距设置 --------------------
+\linespread{1.28}\selectfont
+\setlength{\parskip}{0.28em}
+\setlength{\parindent}{2em}
+
+% 列表紧凑规范
+\setlist[itemize]{topsep=3pt, partopsep=0pt, itemsep=2pt, parsep=0pt, leftmargin=2em}
+\setlist[enumerate]{topsep=3pt, partopsep=0pt, itemsep=2pt, parsep=0pt, leftmargin=2.2em}
+
+% -------------------- 章节标题版式（简洁经典，避免半页空白） --------------------
+\ctexset{
+  chapter = {
+    name = {第,章},
+    number = \arabic{chapter},
+    format = \Large\heiti\raggedright,
+    nameformat = \color{inkblue},
+    titleformat = \color{black},
+    aftername = \hspace{0.8em},
+    beforeskip = 12pt,
+    afterskip = 18pt,
+    aftertitle = \par\vspace{4pt}\noindent{\color{inkblue}\rule{\textwidth}{0.9pt}}\par,
+  },
+  section = {
+    format = \large\heiti\raggedright\color{inkblue},
+    beforeskip = 14pt plus 3pt minus 2pt,
+    afterskip = 6pt plus 2pt,
+  },
+  subsection = {
+    format = \normalsize\heiti\raggedright\color{black},
+    beforeskip = 10pt plus 2pt minus 1pt,
+    afterskip = 4pt plus 1pt,
+  },
+  subsubsection = {
+    format = \normalsize\heiti\raggedright,
+    beforeskip = 6pt plus 1pt,
+    afterskip = 2pt,
+  },
+}
+
+% -------------------- 页眉与页脚 --------------------
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\chaptermark}[1]{\markboth{第\,\thechapter\,章\quad #1}{}}
+\renewcommand{\sectionmark}[1]{\markright{\thesection\quad #1}}
+\fancyhead[L]{\small\color{inkgray}\leftmark}
+\fancyhead[R]{\small\color{inkgray}\rightmark}
+\fancyfoot[C]{\small\color{inkgray}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrulewidth}{0pt}
+
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \fancyfoot[C]{\small\color{inkgray}\thepage}
+  \renewcommand{\headrulewidth}{0pt}
+}
+
+% -------------------- 图表标题样式 --------------------
+\captionsetup{
+  font=small,
+  labelfont={bf, color=inkblue},
+  labelsep=quad,
+  skip=6pt
+}
+
+% -------------------- 定理、定义、例题与课堂注记环境 --------------------
+% 保持朴素清晰：定理/定义采用经典 amsthm 风格，注记采用极简细左竖线
+\theoremstyle{definition}
+\newtheorem{definition}{定义}[chapter]
+\newtheorem{theorem}{定理}[chapter]
+\newtheorem{proposition}{性质}[chapter]
+\newtheorem{example}{例}[chapter]
+
+\newmdenv[
+  hidealllines=true,
+  leftline=true,
+  linewidth=1.5pt,
+  linecolor=inkblue!65,
+  backgroundcolor=notebg,
+  innerleftmargin=10pt,
+  innerrightmargin=10pt,
+  innertopmargin=6pt,
+  innerbottommargin=6pt,
+  skipabove=6pt,
+  skipbelow=6pt,
+  nobreak=false
+]{noteframe}
+
+\newenvironment{remark}[1][注]{%
+  \begin{noteframe}\small\noindent{\heiti\color{inkblue}#1：}\ignorespaces
+}{%
+  \end{noteframe}
+}
+
+\newenvironment{derivproof}[1][推导]{%
+  \par\noindent{\heiti #1.}\quad\ignorespaces
+}{%
+  \hfill$\square$\par\vspace{4pt}
+}
+
+% -------------------- 统一数学宏定义 --------------------
+\newcommand{\vect}[1]{\mathbf{#1}}          % 列向量（粗正体）
+\newcommand{\bvec}[1]{\bm{#1}}              % 希腊字母向量
+\newcommand{\mat}[1]{\mathbf{#1}}           % 矩阵（粗正体）
+\newcommand{\bmat}[1]{\bm{#1}}              % 希腊字母矩阵
+\newcommand{\T}{^{\mathrm{T}}}              % 转置
+\newcommand{\Herm}{^{\mathrm{H}}}           % 共轭转置
+\newcommand{\pinv}{^{\dagger}}              % Moore-Penrose 伪逆
+\newcommand{\dd}{\,\mathrm{d}}              % 微分算子 d
+\newcommand{\E}{\mathbb{E}}                 % 数学期望
+\newcommand{\Var}{\operatorname{Var}}       % 方差
+\newcommand{\Cov}{\operatorname{Cov}}       % 协方差
+\newcommand{\tr}{\operatorname{tr}}         % 迹
+\newcommand{\rank}{\operatorname{rank}}     % 秩
+\newcommand{\diag}{\operatorname{diag}}     % 对角阵
+\newcommand{\spn}{\operatorname{span}}      % 张成空间
+\newcommand{\nul}{\operatorname{null}}      % 零空间
+\newcommand{\adj}{\operatorname{adj}}       % 伴随矩阵
+\newcommand{\Real}{\operatorname{Re}}       % 实部
+\newcommand{\Imag}{\operatorname{Im}}       % 虚部
+\newcommand{\sinc}{\operatorname{sinc}}     % sinc 函数
+\newcommand{\argmin}{\operatorname*{arg\,min}}
+\newcommand{\argmax}{\operatorname*{arg\,max}}
+\newcommand{\inner}[2]{\left\langle #1,\,#2 \right\rangle}
+\newcommand{\norm}[1]{\left\| #1 \right\|}
+\newcommand{\abs}[1]{\left| #1 \right|}
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\CC}{\mathbb{C}}
+\newcommand{\ZZ}{\mathbb{Z}}
+\newcommand{\QQ}{\mathbb{Q}}
+\newcommand{\KK}{\mathbb{K}}
+\newcommand{\FF}{\mathcal{F}}
+\newcommand{\NN}{\mathcal{N}}
+
+% 防止行间公式跨页断裂过生硬，同时允许长推导自然分页
+\allowdisplaybreaks[2]

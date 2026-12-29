@@ -1,0 +1,246 @@
+% ============================================================================
+% ch01_transforms.tex —— 第 1 章 正交变换、K-L 变换与离散余弦变换
+% 对应手写笔记 P8--P15 及 Sec. 1 PPT
+% ============================================================================
+\chapter{正交变换、K-L 变换与离散余弦变换}
+\label{ch:transforms}
+
+\section{信号矢量空间}
+
+有限长离散信号可以自然地视为有限维空间中的向量（时域实信号位于欧几里得空间 $\RR^N$，经频域变换后进入复酉空间 $\CC^N$），从而借助矩阵代数描述处理算法。但连续时间信号及无限长离散信号的维数是无穷的，需要借助泛函分析中的\textbf{矢量空间（线性空间）}语言将其纳入统一框架。
+
+\subsection{矢量空间公理与代数结构层级}
+
+\begin{definition}[矢量空间]
+  设集合 $V$ 定义在数域 $\KK$（通常为 $\RR$ 或 $\CC$）上，配置矢量加法 $+$ 与标矢乘法 $\times$ 两种运算。若对任意 $x,y,z\in V$ 及 $a,b\in\KK$ 满足以下十条公理，则称 $V$ 为矢量空间：
+  \begin{enumerate}
+    \item \textbf{加法公理}：封闭性 $x+y\in V$（C）、结合律 $x+(y+z)=(x+y)+z$（A）、零元存在性 $x+0=x$（N）、逆元存在性 $x+(-x)=0$（I）、交换律 $x+y=y+x$（C）。
+    \item \textbf{标矢乘法公理}：封闭性 $ax\in V$（C）、结合律 $(ab)x=a(bx)$（A）、左分配律 $a(x+y)=ax+ay$（D）、右分配律 $(a+b)x=ax+bx$（D）、单位元 $1x=x$（U）。
+  \end{enumerate}
+\end{definition}
+
+数域 $\KK$ 本身要求集合关于内部二元加法与乘法满足更强的代数公理。按所满足公理的逐步递进，群、阿贝尔群、环、交换环与域的层级包含关系如图~\ref{fig:algebra} 所示。
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/fig_ch1_algebra}
+  \caption{群、阿贝尔群、环、交换环与域的 12 条公理层级关系}
+  \label{fig:algebra}
+\end{figure}
+
+音频处理中常见的信号矢量空间包括：
+\begin{enumerate}
+  \item $N$ 维实数空间 $\RR^N$ 与复数空间 $\CC^N$；
+  \item 连续时间信号空间 $L$：定义在 $\RR$ 或 $\CC$ 域上、自变量为连续实时间 $t$，无穷维；
+  \item 离散时间信号空间 $l$：定义在 $\RR$ 或 $\CC$ 域上、自变量为整数 $n$，有限维或无穷维。
+\end{enumerate}
+
+矢量空间 $V$ 的非空子集若对原空间的加法与标量乘法保持封闭（继承 $V$ 的全部线性性质），称为\textbf{线性子空间}（linear subspace）。以 $\RR^3$ 为例，集合 $\{(a,b,0)\}$ 包含原点且对线性组合封闭，是 $\RR^3$ 的线性子空间；而集合 $\{(a,b,1)\}$ 不含零向量，\textbf{不是}线性子空间，而是子空间平移后得到的\textbf{仿射空间}（affine space）。
+
+\subsection{赋范空间、内积空间与希尔伯特空间}
+
+\paragraph{赋范矢量空间（Normed Space）}
+范数 $\norm{x}$ 度量矢量的“长度”，对应信号的幅度或能量特征，须满足三条公理：（1）正定性 $\norm{x}\ge 0$，且 $\norm{x}=0 \iff x=0$；（2）正齐性（绝对齐次性）$\norm{ax}=\abs{a}\norm{x}$；（3）三角不等式 $\norm{x+y}\le\norm{x}+\norm{y}$。
+
+常用 $p$-范数在有限维空间 $\RR^N/\CC^N$ 以及连续/离散信号空间 $L,l$ 中分别定义为：
+\begin{align}
+  \norm{\vect{x}}_p &=
+  \begin{cases}
+    \left(\sum_{i=1}^{N}\abs{x_i}^p\right)^{1/p}, & 1\le p<\infty, \\
+    \max_{1\le i\le N}\abs{x_i}, & p\to\infty,
+  \end{cases} \\
+  \norm{x}_{L_p} &=
+  \begin{cases}
+    \left(\int_{-\infty}^{\infty}\abs{x(t)}^p\dd t\right)^{1/p}, & 1\le p<\infty, \\
+    \sup_{t\in\RR}\abs{x(t)}, & p\to\infty,
+  \end{cases}
+  \quad
+  \norm{x}_{\ell_p} =
+  \begin{cases}
+    \left(\sum_{n=-\infty}^{\infty}\abs{x(n)}^p\right)^{1/p}, & 1\le p<\infty, \\
+    \sup_{n\in\ZZ}\abs{x(n)}, & p\to\infty.
+  \end{cases}
+\end{align}
+最常用的是 $1$-范数、$2$-范数（欧氏范数）与 $\infty$-范数。
+
+\begin{remark}[随机变量 $L_p$ 范数与有限维向量 $\ell_p$ 范数的单调性辨析]
+  对随机变量 $X$，可引入期望定义随机 $L_p$ 范数 $\norm{X}_p = (\E[\abs{X}^p])^{1/p}$。取凸函数 $g(u)=u^{q/p}$（$1\le p\le q$），由 Jensen 不等式 $g(\E[U])\le\E[g(U)]$ 立即证得 $\norm{X}_p \le \norm{X}_q$，即\textbf{概率空间上的 $L_p$ 范数随 $p$ 单调非递减}（特别地 $\norm{X}_p \ge \E[\abs{X}]$）。与之相反，对有限维确定性向量 $\vect{x}\in\RR^N$（计数测度），由于 $\sum_i (\abs{x_i}/\norm{\vect{x}}_p)^q \le \sum_i (\abs{x_i}/\norm{\vect{x}}_p)^p = 1$，有 $\norm{\vect{x}}_q \le \norm{\vect{x}}_p$，即\textbf{有限维 $\ell_p$ 范数随 $p$ 单调非递增}。两者测度归一化与否不同，切勿混淆。
+\end{remark}
+
+\paragraph{内积空间（Inner Product Space）}
+内积 $\inner{x}{y}$ 是 $V\times V\to\KK$ 的映射，满足三条公理：（1）共轭对称性 $\inner{x}{y} = \inner{y}{x}^*$；（2）对第一变元的线性性 $\inner{\lambda x}{y}=\lambda\inner{x}{y}$、$\inner{x+y}{z}=\inner{x}{z}+\inner{y}{z}$（注：物理文献亦常约定对第二变元线性，定义非唯一但须前后统一）；（3）正定性 $\inner{x}{x}\ge 0$，且等号成立当且仅当 $x=0$。常用内积形式为：
+\begin{equation}
+  \inner{x}{y} =
+  \begin{cases}
+    \int_{-\infty}^{\infty} x(t) y^*(t)\dd t, & L, \\
+    \sum_{n=-\infty}^{\infty} x(n) y^*(n), & l, \\
+    \vect{x}\T\vect{y} = \sum_{i=0}^{N-1} x_i y_i, & \RR^N \text{（欧氏空间）}, \\
+    \vect{y}\Herm\vect{x} = \sum_{i=0}^{N-1} x_i y_i^*, & \CC^N \text{（酉空间）}.
+  \end{cases}
+\end{equation}
+对随机信号，上述表达式外层增加期望 $\E[\cdot]$。
+
+内积自然诱导 $2$-范数 $\norm{x}_2 = \sqrt{\inner{x}{x}}$（对应信号能量）。能量有限的连续信号空间（平方可积）和离散信号空间（平方可和）分别记为 $L_2$ 和 $\ell_2$。在内积空间中成立\textbf{Cauchy--Schwarz 不等式}：
+\begin{equation}
+  \abs{\inner{x}{y}}^2 \le \inner{x}{x}\inner{y}{y}.
+\end{equation}
+\begin{derivproof}[Cauchy--Schwarz 不等式简证]
+  若 $y=0$ 显然成立。若 $y\neq 0$，对任意实数 $\lambda$（一般复数情形可先乘相位因子使 $\inner{x}{y}$ 为实数），二次函数 $f(\lambda) = \inner{x-\lambda y}{x-\lambda y} = \inner{y}{y}\lambda^2 - 2\Real\inner{x}{y}\lambda + \inner{x}{x} \ge 0$ 恒成立，其判别式非正即得不等式。
+\end{derivproof}
+
+借助内积可定义两矢量夹角 $\theta = \arccos\frac{\Real\inner{x}{y}}{\sqrt{\inner{x}{x}\inner{y}{y}}}$，以及矢量 $x$ 在 $y$ 方向上的正交投影：
+\begin{equation}
+  P_y(x) = \norm{x}\cos\theta\,\frac{y}{\norm{y}} = \frac{\inner{x}{y}}{\inner{y}{y}} y.
+\end{equation}
+
+\paragraph{希尔伯特空间（Hilbert Space）}
+有限维 $\RR^N/\CC^N$ 的常见标准正交基包括独热向量（one-hot vectors）与任意正交/酉矩阵列向量；而在 $\ell_2$ 中有复指数基 $e^{j\omega n}$、$e^{j\frac{2\pi}{N}kn}$，在 $L_2$ 中有 $e^{j\omega t}$、$e^{j\frac{2\pi}{T}kt}$ 以及 Legendre 多项式 $P_n(t)$ 等。将维数推广至无穷时，仅有内积尚不足以保证正交展开收敛，还需完备性。
+
+内积诱导范数，范数进一步诱导距离 $d(x,y) = \norm{x-y}$（构成度量空间；注意区分范数 norm、满足对称与三角不等式的距离 distance 以及不必然对称的散度 divergence，如 KL 散度）。若内积空间 $H$ 中任意 Cauchy 序列均收敛于 $H$ 内部元素，则称 $H$ 满足\textbf{完备性（completeness）}，此时的内积空间称为\textbf{希尔伯特空间}。$L_2$ 与 $\ell_2$ 均为希尔伯特空间，存在完备正交基 $\{b_n\}$，使任意 $x\in H$ 的展开满足均方收敛：
+\begin{equation}
+  \hat{x}_N = \sum_{n=1}^{N} c_n b_n, \qquad \lim_{N\to\infty}\norm{x - \hat{x}_N}_2 = 0.
+\end{equation}
+各空间结构间的包含与诱导关系总结如图~\ref{fig:spaces} 所示。
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/fig_ch1_spaces}
+  \caption{矢量空间、赋范空间、内积空间与希尔伯特空间的层级关系}
+  \label{fig:spaces}
+\end{figure}
+
+% ----------------------------------------------------------------------------
+\section{线性变换、自伴算子与正交变换}
+
+设 $V, W$ 是同数域 $\KK$ 上的线性空间。若映射 $T: V\to W$ 对任意 $x,y\in V$ 及 $a,b\in\KK$ 满足可加性与齐次性：
+\begin{equation}
+  T(ax + by) = aT(x) + bT(y),
+\end{equation}
+则称 $T$ 为\textbf{线性变换}（等价术语：linear transformation、linear operator、linear homomorphism）。矩阵乘法（$\RR^N\to\RR^M$）、求导与积分（$V\to V$）均是常见线性变换，且所有线性变换的集合自身也构成矢量空间。
+
+类比矩阵特征值，线性算子的特征值方程为 $Tx = \lambda x$。例如 $n$ 阶微分算子 $D^n = \frac{\dd^n}{\dd t^n}$ 满足 $D^n e^{st} = s^n e^{st}$（$s\in\CC$），这正是复指数 $e^{st}$ 构成拉普拉斯变换与 LTI 系统分析核心基函数的原因。
+
+\begin{definition}[自伴算子]
+  若希尔伯特空间 $H$ 上的线性算子 $T$ 满足
+  \begin{equation}
+    \inner{Tx}{y} = \inner{x}{Ty}, \qquad \forall\,x,y\in H,
+  \end{equation}
+  则称 $T$ 为\textbf{自伴算子}（self-adjoint / Hermitian operator），它是有限维实对称矩阵和 Hermitian 矩阵在无穷维空间的推广。
+\end{definition}
+
+\begin{proposition}[自伴算子的三条基本性质]
+  设 $T$ 为 $H$ 上的自伴算子，则：
+  \begin{enumerate}
+    \item \textbf{所有特征值均为实数}：若 $Tx=\lambda x$（$x\neq 0$），则 $\lambda\inner{x}{x} = \inner{Tx}{x} = \inner{x}{Tx} = \inner{x}{\lambda x} = \lambda^*\inner{x}{x}$，从而 $\lambda = \lambda^*$。
+    \item \textbf{不同特征值对应的特征矢量相互正交}：若 $Tx_1=\lambda_1 x_1$，$Tx_2=\lambda_2 x_2$ 且 $\lambda_1\neq\lambda_2$，由 $\lambda_1\inner{x_1}{x_2} = \inner{Tx_1}{x_2} = \inner{x_1}{Tx_2} = \lambda_2\inner{x_1}{x_2}$ 得 $(\lambda_1-\lambda_2)\inner{x_1}{x_2}=0$，故 $\inner{x_1}{x_2}=0$。
+    \item 特征矢量经归一化后构成 $H$ 的完备正交基。
+  \end{enumerate}
+\end{proposition}
+
+\paragraph{二阶微分算子 $D^2$ 与傅里叶分析}
+考虑 $H$ 中周期为 $T$ 且满足周期边界条件 $x(0)=x(T)$、$\dot{x}(0)=\dot{x}(T)$ 的信号，利用两次分部积分易证 $\inner{D^2 x}{y} = \inner{x}{D^2 y}$，即 $D^2 = \frac{\dd^2}{\dd t^2}$ 为自伴算子。求解其特征方程 $D^2\phi_n(t) = \lambda_n\phi_n(t)$ 得
+\begin{equation}
+  \phi_n(t) = e^{j\frac{2\pi n}{T}t} = e^{jn\omega_0 t}, \qquad
+  \lambda_n = -\left(\frac{2\pi n}{T}\right)^2 = -(n\omega_0)^2, \qquad
+  n\in\ZZ,\ \omega_0 = \frac{2\pi}{T},
+\end{equation}
+这组本征函数恰好给出\textbf{傅里叶级数（FS）}的完备正交基。取消周期限制令 $T\to\infty$，离散频率 $n\omega_0$ 演化为连续变量 $\omega$，特征值变为 $-\omega^2$，本征函数 $\phi_\omega(t)=e^{j\omega t}$ 即导出\textbf{傅里叶变换（FT）}。
+
+\paragraph{正交变换与酉变换}
+实内积空间上保持内积不变的线性变换（$\inner{Tx}{Ty} = \inner{x}{y}$）称为\textbf{正交变换}（在 $\RR^N$ 中对应正交矩阵 $\mat{Q}\T\mat{Q}=\mat{I}$）；推广到复内积空间称为\textbf{酉变换}（在 $\CC^N$ 中对应酉矩阵 $\mat{U}\Herm\mat{U}=\mat{I}$）。给定希尔伯特空间的一组归一化正交基，向该基投影即自然定义一个正交（或酉）变换。
+
+% ----------------------------------------------------------------------------
+\section{Karhunen--Lo\`eve（K-L）变换}
+
+正交变换有无穷多种，从数据压缩角度出发，希望变换后信号能量尽可能集中在少数分量上，使得截断丢弃其余分量后重构误差最小。由于音频信号被建模为随机过程（约定广义平稳且遍历），优化目标应按统计均方误差来定义。
+
+设零均值随机向量 $\vect{x}\in\RR^N$，经正交矩阵 $\mat{A} = [\vect{a}_1,\vect{a}_2,\dots,\vect{a}_N]$ 变换为 $\vect{y} = \mat{A}\T\vect{x}$（其中分量 $y_i = \vect{a}_i\T\vect{x}$）。仅保留前 $m$ 个变换系数并置零后 $N-m$ 项得到截断向量 $\hat{\vect{y}} = [y_1,\dots,y_m,0,\dots,0]\T$，反变换重构为 $\hat{\vect{x}} = \mat{A}\hat{\vect{y}} = \sum_{i=1}^{m} y_i\vect{a}_i$。优化问题写作：
+\begin{equation}
+  \min_{\mat{A}} \E\!\left[\norm{\vect{x} - \hat{\vect{x}}}_2^2\right], \qquad \text{s.t.}\quad \inner{\vect{a}_i}{\vect{a}_j} = \delta_{ij}.
+\end{equation}
+
+\begin{derivproof}[K-L 变换最优基推导]
+  由完备展开 $\vect{x} = \mat{A}\vect{y} = \sum_{i=1}^{N} y_i\vect{a}_i$，截断误差为 $\vect{x}-\hat{\vect{x}} = \sum_{i=m+1}^{N} y_i\vect{a}_i$。利用列向量的正交归一化条件 $\vect{a}_i\T\vect{a}_j = \delta_{ij}$：
+  \begin{align*}
+    \norm{\vect{x} - \hat{\vect{x}}}_2^2
+    &= \left(\sum_{i=m+1}^{N} y_i\vect{a}_i\right)\!\T\left(\sum_{j=m+1}^{N} y_j\vect{a}_j\right)
+     = \sum_{i=m+1}^{N} y_i^2 \\
+    &= \sum_{i=m+1}^{N} (\vect{a}_i\T\vect{x})(\vect{x}\T\vect{a}_i)
+     = \sum_{i=m+1}^{N} \vect{a}_i\T (\vect{x}\vect{x}\T) \vect{a}_i.
+  \end{align*}
+  取期望并记自相关（协方差）矩阵 $\mat{R}_x = \E[\vect{x}\vect{x}\T]$，目标函数化为
+  \begin{equation*}
+    \min_{\{\vect{a}_i\}} \sum_{i=m+1}^{N} \vect{a}_i\T \mat{R}_x \vect{a}_i, \qquad \text{s.t.}\quad \vect{a}_i\T\vect{a}_j = \delta_{ij}.
+  \end{equation*}
+  由于截断维数 $m$ 可任选，先取 $m = N-1$，构造拉格朗日函数 $L(\vect{a}_N,\lambda) = \vect{a}_N\T\mat{R}_x\vect{a}_N - \lambda(\vect{a}_N\T\vect{a}_N - 1)$。求导置零：
+  \begin{equation*}
+    \frac{\partial L}{\partial \vect{a}_N} = 2\mat{R}_x\vect{a}_N - 2\lambda\vect{a}_N = \vect{0} \implies \mat{R}_x\vect{a}_N = \lambda\vect{a}_N.
+  \end{equation*}
+  此时截断误差 $\vect{a}_N\T\mat{R}_x\vect{a}_N = \lambda$，故最优 $\vect{a}_N$ 必取 $\mat{R}_x$ 的\textbf{最小特征值} $\lambda_{\min}$ 对应的单位特征向量。
+
+  继而取 $m = N-2$，需在满足 $\vect{a}_{N-1}\perp\vect{a}_N$ 且单位长的约束下最小化 $\vect{a}_{N-1}\T\mat{R}_x\vect{a}_{N-1} + \vect{a}_N\T\mat{R}_x\vect{a}_N$，同理可知 $\vect{a}_{N-1}$ 必为第二小特征值对应的单位特征向量。逐次递推，将 $\mat{R}_x$ 的特征值按降序排列 $\lambda_1 \ge \lambda_2 \ge \dots \ge \lambda_N$，令 $\mat{R}_x = \mat{Q}\bmat{\Lambda}\mat{Q}\T$，则最优正交变换矩阵为 $\mat{A} = \mat{Q}$，K-L 变换为
+  \begin{equation}
+    \vect{y} = \mat{Q}\T\vect{x}.
+  \end{equation}
+\end{derivproof}
+
+K-L 变换与机器学习中的主成分分析（PCA）在数学上完全等价，具备两条核心优势：
+\begin{enumerate}
+  \item \textbf{完全去相关}：变换后向量的自相关矩阵为对角阵 $\mat{R}_y = \E[\vect{y}\vect{y}\T] = \mat{Q}\T\mat{R}_x\mat{Q} = \bmat{\Lambda}$，各分量彼此互不相关；
+  \item \textbf{能量最集中}：保留前 $m$ 项时，均方截断误差 $\sum_{i=m+1}^{N}\lambda_i$ 在所有正交变换中最小。
+\end{enumerate}
+
+但 K-L 变换在工程中存在明显瓶颈：（1）没有通用的快速算法；（2）变换矩阵 $\mat{Q}$ 依赖输入信号的统计特性，通信或压缩编码时传输 $\vect{y}$ 的同时还必须传输 $\mat{Q}$。这促使人们寻找具有固定变换矩阵且性能逼近 K-L 变换的替代变换。
+
+% ----------------------------------------------------------------------------
+\section{离散余弦变换（DCT）}
+
+音频和图像信号通常具有较强的相邻样本相关性，可用一阶 Markov 过程（AR-1 模型，系统函数 $H(z)=\frac{1}{1-\rho z^{-1}}$）近似建模。对此类过程，\textbf{II 型离散余弦变换（DCT-II）}是 K-L 变换的高效固定矩阵近似。对长度为 $N$ 的序列 $x(n)$（$n=0,1,\dots,N-1$），DCT-II 定义为：
+\begin{equation}
+  \begin{cases}
+    \displaystyle X_c(0) = \frac{1}{\sqrt{N}} \sum_{n=0}^{N-1} x(n), \\[10pt]
+    \displaystyle X_c(k) = \sqrt{\frac{2}{N}} \sum_{n=0}^{N-1} x(n) \cos\!\frac{(2n+1)k\pi}{2N}, & k = 1,2,\dots,N-1.
+  \end{cases}
+\end{equation}
+
+\begin{derivproof}[AR-1 过程的 K-L 变换渐近收敛于 DCT-II]
+  设零均值单位方差的平稳 AR-1 过程满足 $x(n) = \rho x(n-1) + u(n)$（白噪方差 $\sigma_u^2 = 1-\rho^2$，相邻相关系数 $\rho\in(0,1)$）。其 $N\times N$ 自相关矩阵为对称 Toeplitz 矩阵：
+  \begin{equation*}
+    \mat{R} = \operatorname{Toeplitz}\bigl([1,\,\rho,\,\rho^2,\,\dots,\,\rho^{N-1}]\bigr).
+  \end{equation*}
+  该矩阵的特征值 $\lambda_n$ 与归一化特征向量 $\bvec{\phi}_n$（第 $k$ 个元素记为 $\phi_{nk}$，$k=0,\dots,N-1$）存在如下解析解：
+  \begin{align}
+    \lambda_n &= \frac{1 - \rho^2}{1 - 2\rho\cos\omega_n + \rho^2}, \\
+    \phi_{nk} &= \left(\frac{2}{N + \lambda_n}\right)^{1/2} \sin\!\left(\omega_n\!\left(k - \frac{N-1}{2}\right) + (n+1)\frac{\pi}{2}\right),
+  \end{align}
+  其中 $\omega_n$ 是超越方程
+  \begin{equation}
+    \tan(N\omega) = -\frac{(1-\rho^2)\sin\omega}{(1+\rho^2)\cos\omega - 2\rho}
+  \end{equation}
+  在 $[0,\pi)$ 内的 $N$ 个特征根。
+
+  考察\textbf{强相关逼近条件} $\rho \to 1$：方程右端分子趋于 $0$，分母趋于 $2(\cos\omega - 1)$，即
+  \begin{equation*}
+    \tan(N\omega) \approx \frac{0}{2(1-\cos\omega)}.
+  \end{equation*}
+  当 $\omega\neq 0$ 时，$\tan(N\omega)=0$ 直接给出 $N-1$ 个根 $\omega_n = \frac{n\pi}{N}$（$n=1,2,\dots,N-1$）；当 $\omega\to 0$ 时结合 L'H\^opital 法则可见 $\omega_0 = 0$ 亦为极限根（实际上 $\omega=0$ 对应全部元素相等的直流分量）。
+
+  将 $\rho\to 1$ 代入特征值表达式：对 $n>0$（$\omega_n\neq 0$），分母 $2(1-\cos\omega_n)>0$ 而分子 $1-\rho^2\to 0$，故 $\lambda_n\to 0$；再由矩阵的迹守恒 $\sum_{n=0}^{N-1}\lambda_n = \tr(\mat{R}) = N$，立得 $\lambda_0 \to N$，即 $\lambda_n = N\delta_{n0}$。代回 $\phi_{nk}$：
+  \begin{itemize}
+    \item 当 $n = 0$ 时，$\omega_0 = 0$、$\lambda_0 = N$，得 $\phi_{0k} = \sqrt{\frac{2}{2N}}\sin\frac{\pi}{2} = \frac{1}{\sqrt{N}}$；
+    \item 当 $n > 0$ 时，$\omega_n = \frac{n\pi}{N}$、$\lambda_n = 0$，化简三角相位得
+    \begin{align*}
+      \phi_{nk} &= \sqrt{\frac{2}{N}}\sin\!\left(\frac{n\pi}{N}\left(k - \frac{N-1}{2}\right) + \frac{n\pi}{2} + \frac{\pi}{2}\right) \\
+                &= \sqrt{\frac{2}{N}}\sin\!\left(\frac{n\pi(2k+1)}{2N} + \frac{\pi}{2}\right)
+                 = \sqrt{\frac{2}{N}}\cos\!\left(\frac{(2k+1)n\pi}{2N}\right).
+    \end{align*}
+  \end{itemize}
+  所得特征向量恰好就是 DCT-II 的变换核，故 $\bvec{\phi}_n$ 与信号序列做内积即得 DCT-II。
+\end{derivproof}
+
+\begin{remark}
+  对于单位方差的 AR-1 过程，Kac--Murdock--Szeg\H{o} 特征值解析式的分子为 $1-\rho^2$，与功率谱表达式一致。这里容易将分子误写为 $1-\rho$，两者在 $\rho\to 1$ 时都趋于零。
+\end{remark}
+
+\paragraph{K-L 变换与 DCT 在音频处理中的应用}
+主要包括：（1）信号的白化处理（去相关并做方差归一化）；（2）特征与数据降维；（3）音频编解码（如 MP3、AAC、Opus 中广泛使用的改进型离散余弦变换 MDCT）；（4）变换域滤波。

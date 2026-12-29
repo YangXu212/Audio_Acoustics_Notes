@@ -1,0 +1,24 @@
+% fig_ch3_mra_venn.tex —— 多分辨率分析嵌套子空间 V_j 与细节正交补 W_j
+\begin{tikzpicture}[font=\small, >=Stealth]
+  % 由外向内绘制 4 个偏右嵌套椭圆
+  \draw[draw=inkblue!80, fill=inkblue!5,  line width=0.8pt] (0.0, 0) ellipse (3.4cm and 1.95cm);
+  \draw[draw=inkblue!80, fill=inkblue!10, line width=0.8pt] (0.55,0) ellipse (2.65cm and 1.52cm);
+  \draw[draw=inkblue!80, fill=inkblue!16, line width=0.8pt] (1.10,0) ellipse (1.90cm and 1.08cm);
+  \draw[draw=inkblue!90, fill=white,      line width=0.9pt] (1.65,0) ellipse (1.10cm and 0.65cm);
+
+  % 内部区域标签
+  \node[font=\bfseries, text=inkblue] at (-2.75, 0) {$W_1$};
+  \node[font=\bfseries, text=inkblue] at (-1.45, 0) {$W_2$};
+  \node[font=\bfseries, text=inkblue] at (-0.15, 0) {$W_3$};
+  \node[font=\bfseries, text=inkblue] at (1.65,  0) {$V_3$};
+
+  % 外部直和关系标注与虚线指引
+  \node[anchor=west] (v2) at (2.8,  2.15) {$V_2 = V_3 \oplus W_3$};
+  \draw[dashed, ->, draw=inkred!80, line width=0.6pt] (v2.west) to[out=180, in=65] (1.6, 1.04);
+
+  \node[anchor=east] (v1) at (-1.8, 2.25) {$V_1 = V_2 \oplus W_2 = V_3 \oplus W_3 \oplus W_2$};
+  \draw[dashed, ->, draw=inkred!80, line width=0.6pt] (v1.south east) to[out=-55, in=115] (-0.3, 1.46);
+
+  \node[anchor=center] (v0) at (0.0, -2.55) {$V_0 = V_1 \oplus W_1 = V_3 \oplus W_3 \oplus W_2 \oplus W_1$};
+  \draw[dashed, ->, draw=inkred!80, line width=0.6pt] (v0.north) -- (0.0, -1.96);
+\end{tikzpicture}

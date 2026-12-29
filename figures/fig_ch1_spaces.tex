@@ -1,0 +1,22 @@
+% fig_ch1_spaces.tex —— 信号矢量空间、赋范空间、内积空间与希尔伯特空间层级图
+\begin{tikzpicture}[
+  scale=0.92, transform shape,
+  font=\small,
+  box/.style={draw=inkblue!80, rounded corners=2pt, minimum width=3.1cm, minimum height=0.88cm, align=center, fill=notebg, line width=0.7pt},
+  arr/.style={->, >=Stealth, line width=0.75pt, draw=black!85},
+  darr/.style={->, >=Stealth, dashed, line width=0.7pt, draw=inkblue!80}
+]
+  \node[box] (vs)   at (0, 0)      {矢量空间\\[-1pt]\footnotesize (Vector Space)};
+  \node[box] (ips)  at (6.1, 0)    {内积空间\\[-1pt]\footnotesize (Inner Product Space)};
+  \node[box] (ns)   at (0, -2.5)   {赋范空间\\[-1pt]\footnotesize (Normed Space)};
+  \node[box] (hs)   at (6.1, -2.5) {希尔伯特空间\\[-1pt]\footnotesize (Hilbert Space)};
+
+  % 空间示例
+  \node[font=\footnotesize, text=inkgray, anchor=west] at (8.05, -2.5) {$\left\{\begin{aligned} &L_2(\RR)\text{（连续能量有限）} \\ &\ell_2(\ZZ)\text{（离散能量有限）}\end{aligned}\right.$};
+
+  \draw[arr] (vs.east) -- (ips.west) node[midway, above=3pt, font=\footnotesize] {赋予内积 $\inner{\cdot}{\cdot}$};
+  \draw[arr] (vs.south) -- (ns.north) node[midway, left=4pt, font=\footnotesize] {赋予范数 $\norm{\cdot}$};
+  \draw[arr] (ips.south) -- (hs.north) node[midway, right=4pt, font=\footnotesize] {完备性（completeness）};
+  \draw[darr] (ips.south west) -- (ns.north east)
+    node[midway, sloped, fill=white, inner sep=1.8pt, font=\scriptsize, text=inkblue] {自然诱导 $\norm{x}=\sqrt{\inner{x}{x}}$};
+\end{tikzpicture}

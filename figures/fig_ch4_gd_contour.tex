@@ -1,0 +1,36 @@
+% fig_ch4_gd_contour.tex —— 二维误差曲面椭圆等高线与特征值分散度对梯度下降收敛的影响
+\begin{tikzpicture}[font=\footnotesize, >=Stealth]
+  % 左图：特征值分散度小（接近圆，如白噪声输入）
+  \begin{scope}[shift={(0,0)}]
+    \draw[->, line width=0.7pt] (-2.2, 0) -- (2.3, 0) node[right] {$u_1$};
+    \draw[->, line width=0.7pt] (0, -2.1) -- (0, 2.2) node[above] {$u_2$};
+    \foreach \r in {0.45, 0.9, 1.35, 1.8} {
+      \draw[draw=inkblue!55, line width=0.6pt] (0,0) ellipse ({\r} and {0.92*\r});
+    }
+    % 快速直指中心的梯度下降路径
+    \draw[->, draw=inkred, line width=0.9pt] (1.65, 1.05) -- (0.95, 0.56);
+    \draw[->, draw=inkred, line width=0.9pt] (0.95, 0.56) -- (0.45, 0.25);
+    \draw[->, draw=inkred, line width=0.9pt] (0.45, 0.25) -- (0.06, 0.03);
+    \fill[inkred] (1.65, 1.05) circle (1.5pt) node[above right] {$\vect{u}_0$};
+    \fill[inkblue] (0, 0) circle (1.6pt);
+    \node[font=\small\heiti] at (0, -2.65) {(a) $\lambda_1 \approx \lambda_2$（分散度小，收敛快）};
+  \end{scope}
+
+  % 右图：特征值分散度大（狭长椭圆，易锯齿震荡或慢收敛）
+  \begin{scope}[shift={(6.4,0)}]
+    \draw[->, line width=0.7pt] (-2.5, 0) -- (2.6, 0) node[right] {$u_2$（长轴 $\propto 1/\sqrt{\lambda_2}$）};
+    \draw[->, line width=0.7pt] (0, -2.1) -- (0, 2.2) node[above] {$u_1$（短轴 $\propto 1/\sqrt{\lambda_1}$）};
+    \foreach \r in {0.35, 0.7, 1.05, 1.4} {
+      \draw[draw=inkblue!55, line width=0.6pt] (0,0) ellipse ({1.65*\r} and {0.42*\r});
+    }
+    % 锯齿形震荡路径
+    \draw[->, draw=inkred, line width=0.85pt] (1.95, 0.45) -- (1.42, -0.36);
+    \draw[->, draw=inkred, line width=0.85pt] (1.42, -0.36) -- (1.02, 0.28);
+    \draw[->, draw=inkred, line width=0.85pt] (1.02, 0.28) -- (0.70, -0.20);
+    \draw[->, draw=inkred, line width=0.85pt] (0.70, -0.20) -- (0.45, 0.13);
+    \draw[->, draw=inkred, line width=0.85pt] (0.45, 0.13) -- (0.25, -0.07);
+    \fill[inkred] (1.95, 0.45) circle (1.5pt) node[above right] {$\vect{u}_0$};
+    \fill[inkblue] (0, 0) circle (1.6pt);
+    \node[font=\small\heiti] at (0, -2.65) {(b) $\lambda_1 \gg \lambda_2$（狭长等高线，锯齿慢收敛）};
+  \end{scope}
+\end{tikzpicture}

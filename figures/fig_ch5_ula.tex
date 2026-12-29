@@ -1,0 +1,63 @@
+% fig_ch5_ula.tex —— M 元均匀线阵（ULA）平面波入射几何与加权求和波束形成结构
+\begin{tikzpicture}[
+  font=\footnotesize,
+  mic/.style={draw=black!85, circle, minimum size=0.34cm, inner sep=0pt, line width=0.8pt, fill=white},
+  blk/.style={draw=black!85, minimum width=1.15cm, minimum height=0.68cm, align=center, fill=notebg, line width=0.75pt},
+  sum/.style={draw=black!85, circle, minimum size=0.65cm, inner sep=0pt, line width=0.8pt, fill=white},
+  arr/.style={->, >=Stealth, line width=0.75pt}
+]
+  % 阵元坐标（自下而上：0, 1, ..., M-1）
+  \node[mic] (m0)  at (0, 0)   {};
+  \node[mic] (m1)  at (0, 1.5) {};
+  \node[mic] (mM)  at (0, 3.9) {};
+  \node[font=\normalsize] at (0, 2.75) {$\vdots$};
+
+  % 阵元间距 d
+  \draw[<->, >=Stealth, line width=0.65pt, draw=inkblue] (0.38, 0.17) -- (0.38, 1.33) node[midway, right=2pt, text=inkblue] {$d$};
+
+  % 平面波入射方向（入射角 theta = 28 deg，自左下向右上）
+  \def\ang{28}
+  % 三条平行入射射线指向 m0, m1, mM
+  \draw[dashed, line width=0.7pt, draw=black!75] ($(m0)+(-1.65, {-1.65*tan(\ang)})$) -- (m0.south west);
+  \draw[dashed, line width=0.7pt, draw=black!75] ($(m1)+(-2.6, {-2.6*tan(\ang)})$) -- (m1.south west);
+  \draw[dashed, line width=0.7pt, draw=black!75] ($(mM)+(-2.6, {-2.6*tan(\ang)})$) -- (mM.south west)
+    node[pos=0.32, above left=2pt, font=\footnotesize] {平面波入射};
+
+  % 过 m1 的阵列法线（水平向左虚线）与入射角 theta
+  \draw[dashed, line width=0.6pt, draw=inkgray] (m1.west) -- ++(-2.8, 0);
+  \draw[line width=0.7pt, draw=inkblue] ($(m1)+(-1.45, 0)$) arc (180:{180+\ang}:1.45);
+  \node[text=inkblue] at ($(m1)+(-1.75, -0.36)$) {$\theta$};
+
+  % 过 m0 向 m1 入射射线作等相位波前垂线，垂足 P
+  % 方向单位向量 u = (cos ang, sin ang)，从 m1 到 m0 为 (0, -1.5)
+  % 投影长度 = 1.5 * sin(ang) = 0.7042
+  \coordinate (P) at ($(m1)+({-1.5*sin(\ang)*cos(\ang)}, {-1.5*sin(\ang)*sin(\ang)})$);
+  \draw[line width=0.8pt, draw=inkred] (m0.center) -- (P);
+  % 高亮波程差 d sin theta
+  \draw[line width=1.15pt, draw=inkred] (P) -- (m1.south west);
+  \node[text=inkred, above left=5pt and 1pt] at ($(P)!0.5!(m1)$) {$d\sin\theta$};
+  % 直角标记
+  \draw[line width=0.55pt, draw=inkred] ($(P)+({0.16*cos(\ang)}, {0.16*sin(\ang)})$) -- ++({0.16*sin(\ang)}, {-0.16*cos(\ang)}) -- ++({-0.16*cos(\ang)}, {-0.16*sin(\ang)});
+
+  % 权值 / 滤波器模块
+  \node[blk] (w0) at (2.8, 0)   {$w_0$ / $\vect{w}_0$};
+  \node[blk] (w1) at (2.8, 1.5) {$w_1$ / $\vect{w}_1$};
+  \node[blk] (wM) at (2.8, 3.9) {$w_{M-1}$ / $\vect{w}_{M-1}$};
+  \node[font=\normalsize] at (2.8, 2.75) {$\vdots$};
+
+  % 阵元到权值连线
+  \draw[arr] (m0.east) -- (w0.west) node[midway, above=2pt] {$x_0$};
+  \draw[arr] (m1.east) -- (w1.west) node[midway, above=2pt] {$x_1$};
+  \draw[arr] (mM.east) -- (wM.west) node[midway, above=2pt] {$x_{M-1}$};
+
+  % 求和节点与输出
+  \node[sum] (sum) at (5.4, 1.95) {\large $+$};
+  \draw[arr] (w0.east) -- (sum.south west);
+  \draw[arr] (w1.east) -- (sum.west);
+  \draw[arr] (wM.east) -- (sum.north west);
+  \draw[arr] (sum.east) -- ++(1.4, 0) node[midway, above=2pt] {$y$};
+
+  % 底部说明窄带与宽带差异
+  \node[font=\scriptsize, text=inkgray, anchor=west, text width=11.6cm] at (-2.7, -1.48)
+    {注：窄带模型下各通道为复标量权值 $w_m$，输入 $x_m(t)$；宽带模型下各通道为 $K$ 抽头实 FIR 滤波器 $\vect{w}_m$，输入 $x_m(n)$。};
+\end{tikzpicture}

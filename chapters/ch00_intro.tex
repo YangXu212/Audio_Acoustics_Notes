@@ -1,0 +1,288 @@
+% ============================================================================
+% ch00_intro.tex —— 第 0 章 绪论与前置知识回顾
+% 对应手写笔记 P2--P8 及 音频声学-绪论-2024.pdf
+% ============================================================================
+\chapter{绪论与前置知识回顾}
+
+\section{课程研究范畴与脉络}
+
+音频声学（Audio Acoustics）研究可听声的生成、传播、调控、接收、处理和感知的机理与方法，技术发展大致经历机械时代（1850s）、电磁时代（1900s）、数字时代（1980s）与智能时代（2010s）四个阶段。实际系统通常串联起\textbf{音频前端采集与增强}（传声器阵列、波束形成、声源定位、回声消除 AEC、语音增强、去混响、编解码）与\textbf{后端声场重放与调控}（多声道重放、声区控制、波场合成、有源噪声控制 ANC、音频 VR/AR）。本课程以音频处理算法为核心，内容依次展开为：正交变换与 DCT、功率谱估计、时频分析与小波、维纳滤波与自适应滤波、传声器阵列波束形成、传声器阵列声源定位。
+
+为保证后续推导顺畅，本章先对课程依赖的线性代数、声学基础、数字信号处理、概率论与随机过程核心工具作简要回顾。
+
+% ----------------------------------------------------------------------------
+\section{线性代数回顾}
+
+\subsection{基本记号、运算与子空间}
+
+记标量为 $x$，列向量为 $\vect{x}$，矩阵为 $\mat{X}$；用 $\mat{X}_i$ 表示 $\mat{X}$ 的第 $i$ 列，用 $X_{ij}$ 表示第 $i$ 行第 $j$ 列元素。对于矩阵乘法 $\mat{A}_{M\times N} = \mat{B}_{M\times K}\mat{C}_{K\times N}$，其元素为 $A_{ij} = \sum_{k=1}^{K} B_{ik} C_{kj}$。从列空间视角看，矩阵乘以列向量即为矩阵各列的线性组合：
+\begin{equation}
+  \vect{y} = \mat{A}\vect{x} = \sum_{k} x_k \mat{A}_k \in \spn(\mat{A}).
+\end{equation}
+
+矩阵 $\mat{A}$ 的转置记为 $\mat{A}\T$，共轭转置（Hermitian 转置）记为 $\mat{A}\Herm = (\mat{A}^*)\T$，迹（trace）为对角元之和 $\tr(\mat{A}) = \sum_i A_{ii}$。实向量内积为 $\inner{\vect{a}}{\vect{b}} = \sum_i a_i b_i = \vect{a}\T\vect{b} = \vect{b}\T\vect{a}$，由此诱导的 $L_2$ 范数为 $\norm{\vect{x}}_2 = \sqrt{\inner{\vect{x}}{\vect{x}}}$。矩阵的 Frobenius 范数定义为所有元素模平方和的平方根，与迹满足
+\begin{equation}
+  \norm{\mat{A}}_F^2 = \sum_{i,j} \abs{A_{ij}}^2 = \tr(\mat{A}\Herm\mat{A}) = \tr(\mat{A}\mat{A}\Herm).
+\end{equation}
+\begin{remark}
+  对实矩阵计算 $\norm{\mat{A}}_F^2$ 时，虽然 $\tr(\mat{A}\T\mat{A}) = \tr(\mat{A}\mat{A}\T)$ 恒成立，但数值计算中当行数大于列数时取 $\tr(\mat{A}\T\mat{A})$、列数大于行数时取 $\tr(\mat{A}\mat{A}\T)$ 可得到更低阶的方阵。
+\end{remark}
+
+设 $\mat{A} \in \RR^{M\times N}$ 且 $\rank(\mat{A}) = K$，则四个基本子空间的维数满足秩--零化度关系：
+\begin{align}
+  \dim\bigl(\spn(\mat{A})\bigr) &= K, & \dim\bigl(\spn(\mat{A}\T)\bigr) &= K, \\
+  \dim\bigl(\nul(\mat{A})\bigr) &= N - K, & \dim\bigl(\nul(\mat{A}\T)\bigr) &= M - K.
+\end{align}
+
+\subsection{特征值、行列式与伴随矩阵}
+
+满足 $\mat{A}\vect{x} = \lambda\vect{x}$（$\vect{x}\neq\vect{0}$）的标量 $\lambda$ 与非零向量 $\vect{x}$ 分别称为特征值与特征向量。当 $\mat{A}$ 为共轭对称矩阵（$\mat{A}=\mat{A}\Herm$）或其特例实对称矩阵（$\mat{A}=\mat{A}\T$）时，全部特征值必为实数。
+
+矩阵行列式可按第 $i$ 行展开为
+\begin{equation}
+  \det(\mat{A}) = \sum_k (-1)^{i+k} A_{ik}\det(\mat{A}_{\setminus i,\setminus k}),
+\end{equation}
+其中 $\det(\mat{A}_{\setminus i,\setminus k})$ 为余子式（minor），$C_{ik} = (-1)^{i+k}\det(\mat{A}_{\setminus i,\setminus k})$ 为代数余子式（cofactor）。伴随矩阵（adjugate matrix）定义为代数余子式矩阵的转置 $[\adj(\mat{A})]_{ij} = C_{ji}$，满足 $\mat{A}\adj(\mat{A}) = \det(\mat{A})\mat{I}$。
+
+\subsection{向量与矩阵求导（分母布局）}
+
+本课程中标量函数对列向量或矩阵的求导统一采用\textbf{分母布局}（求导结果与分母变量同维），常用公式如下：
+\begin{align}
+  \frac{\partial (\vect{a}\T\vect{b})}{\partial \vect{a}} &= \vect{b}, &
+  \frac{\partial (\vect{a}\T\vect{b})}{\partial \vect{b}} &= \vect{a}, &
+  \frac{\partial (\vect{x}\T\vect{x})}{\partial \vect{x}} &= 2\vect{x}, \\
+  \frac{\partial (\vect{x}\T\mat{A}\vect{x})}{\partial \vect{x}} &= (\mat{A} + \mat{A}\T)\vect{x}, &
+  \frac{\partial \tr(\mat{A})}{\partial \mat{A}} &= \mat{I}, &
+  \frac{\partial \tr(\mat{A}\T\mat{B})}{\partial \mat{A}} &= \mat{B}.
+\end{align}
+当 $\mat{A}$ 对称时，$\partial(\vect{x}\T\mat{A}\vect{x})/\partial\vect{x} = 2\mat{A}\vect{x}$。复变标量函数的梯度（Wirtinger 偏导）将在第~\ref{ch:array} 章详述。
+
+\subsection{矩阵分解与特殊矩阵}
+
+常见矩阵分解形式如下：
+\begin{itemize}
+  \item \textbf{特征对角化与 Jordan 标准形}：一般可对角化矩阵 $\mat{A} = \mat{P}\bmat{\Lambda}\mat{P}^{-1}$；实对称矩阵可正交对角化为 $\mat{A} = \mat{Q}\bmat{\Lambda}\mat{Q}\T$；Hermitian 矩阵可酉对角化为 $\mat{A} = \mat{Q}\bmat{\Lambda}\mat{Q}\Herm$；不可对角化时可化为 Jordan 标准形 $\mat{A} = \mat{P}\mat{J}\mat{P}^{-1}$。
+  \item \textbf{QR 分解}：$\mat{A} = \mat{Q}\mat{R}$，其中 $\mat{Q}$ 列正交、$\mat{R}$ 为上三角矩阵。$\mat{Q}$ 可通过 Gram--Schmidt 正交化逐列构造：
+  \begin{equation}
+    \tilde{\vect{q}}_1 = \mat{A}_1, \quad
+    \tilde{\vect{q}}_k = \mat{A}_k - \sum_{i=1}^{k-1} \inner{\mat{A}_k}{\vect{q}_i}\vect{q}_i, \quad
+    \vect{q}_k = \frac{\tilde{\vect{q}}_k}{\norm{\tilde{\vect{q}}_k}_2}.
+  \end{equation}
+  \item \textbf{LU 分解与 Cholesky 分解}：一般方阵分解为下三角与上三角之积 $\mat{A}=\mat{L}\mat{U}$；若 $\mat{A}$ 共轭对称且\textbf{正定}，则存在唯一的 Cholesky 分解 $\mat{A} = \mat{L}\mat{L}\Herm = \mat{U}\Herm\mat{U}$（下/上三角阵对角元为正实数）。
+\end{itemize}
+
+课程中频繁出现的特殊矩阵包括单位阵 $\mat{I}$、对角阵、正交阵/酉阵（orthogonal/unitary）、对称阵与反对称阵（skew-symmetric），以及三类结构矩阵：
+\begin{enumerate}
+  \item \textbf{Toeplitz 矩阵}：每条平行于主对角线的元素相等（如平稳随机过程的自相关矩阵）。
+  \item \textbf{循环矩阵（Circulant matrix）}：每行由上一行循环右移一位得到，可直接由离散傅里叶变换（DFT）矩阵对角化（见第~\ref{ch:wiener} 章 FBLMS 推导）。
+  \item \textbf{Vandermonde 矩阵}（见第~\ref{ch:localization} 章均匀线阵流形矩阵 $\mat{G}$）：
+  \begin{equation}
+    \mat{V} =
+    \begin{pmatrix}
+      1 & 1 & \cdots & 1 \\
+      x_1 & x_2 & \cdots & x_N \\
+      \vdots & \vdots & & \vdots \\
+      x_1^{N-1} & x_2^{N-1} & \cdots & x_N^{N-1}
+    \end{pmatrix}, \qquad
+    \det(\mat{V}) = \prod_{1 \le i < j \le N} (x_j - x_i).
+  \end{equation}
+  只要各生成元 $x_i$ 互异，Vandermonde 矩阵必满秩。
+\end{enumerate}
+
+% ----------------------------------------------------------------------------
+\section{声学基础回顾}
+
+理想流体介质中的声波方程为
+\begin{equation}
+  \frac{\partial^2 p}{\partial t^2} = c^2 \Delta p,
+\end{equation}
+其中 $c$ 为声速，$\Delta = \nabla^2$ 为拉普拉斯算子。直角坐标系下 $\Delta = \frac{\partial^2}{\partial x^2} + \frac{\partial^2}{\partial y^2} + \frac{\partial^2}{\partial z^2}$。下面借助度规张量（metric tensor）给出球坐标系下拉普拉斯算子的统一推导方法。
+
+\begin{derivproof}[球坐标拉普拉斯算子的度规张量推导]
+  空间位置矢量在直角坐标系基底 $\mat{E}_c = [\vect{i},\,\vect{j},\,\vect{k}]$ 下可表示为 $\vect{r} = \mat{E}_c \vect{x}_c$，其中单位基矢可写作 $\frac{\partial \vect{r}}{\partial x} = \vect{i}$ 等（将偏微分算子视为沿对应坐标方向的变化率基底），且 $\mat{E}_c\T\mat{E}_c = \mat{I}$。
+
+  球坐标 $(r, \theta, \varphi)$ 与直角坐标 $(x, y, z)$ 的变换关系为
+  \begin{equation*}
+    x = r\sin\theta\cos\varphi, \qquad y = r\sin\theta\sin\varphi, \qquad z = r\cos\theta.
+  \end{equation*}
+  由链式法则，球坐标自然基底 $\mat{E}_s = \left[\frac{\partial \vect{r}}{\partial r},\,\frac{\partial \vect{r}}{\partial \theta},\,\frac{\partial \vect{r}}{\partial \varphi}\right]$ 与直角坐标基底之间满足 $\mat{E}_s = \mat{E}_c \mat{B}$，其中 Jacobian 矩阵为
+  \begin{equation*}
+    \mat{B} =
+    \begin{bmatrix}
+      \sin\theta\cos\varphi & r\cos\theta\cos\varphi & -r\sin\theta\sin\varphi \\
+      \sin\theta\sin\varphi & r\cos\theta\sin\varphi &  r\sin\theta\cos\varphi \\
+      \cos\theta            & -r\sin\theta           &  0
+    \end{bmatrix}.
+  \end{equation*}
+  由此得到球坐标系下的度规张量（metric tensor）：
+  \begin{equation*}
+    \mat{g} = \mat{E}_s\T\mat{E}_s = \mat{B}\T\mat{E}_c\T\mat{E}_c\mat{B} = \mat{B}\T\mat{B} =
+    \begin{bmatrix}
+      1 & 0 & 0 \\
+      0 & r^2 & 0 \\
+      0 & 0 & r^2\sin^2\theta
+    \end{bmatrix},
+  \end{equation*}
+  故 $\sqrt{\abs{\det\mat{g}}} = r^2\sin\theta$，其逆矩阵元素记为 $g^{ij} = (\mat{g}^{-1})_{ij} = \diag(1,\, r^{-2},\, r^{-2}\sin^{-2}\theta)$。代入广义曲线坐标系下的拉普拉斯算子公式
+  \begin{equation}
+    \Delta = \frac{1}{\sqrt{\abs{\det\mat{g}}}} \sum_{i,j} \frac{\partial}{\partial q_i}\!\left(\sqrt{\abs{\det\mat{g}}}\, g^{ij}\, \frac{\partial}{\partial q_j}\right),
+  \end{equation}
+  展开即得球坐标拉普拉斯算子：
+  \begin{equation}
+    \Delta p = \frac{1}{r^2}\frac{\partial}{\partial r}\!\left(r^2 \frac{\partial p}{\partial r}\right)
+             + \frac{1}{r^2\sin\theta}\frac{\partial}{\partial\theta}\!\left(\sin\theta \frac{\partial p}{\partial\theta}\right)
+             + \frac{1}{r^2\sin^2\theta}\frac{\partial^2 p}{\partial\varphi^2}.
+  \end{equation}
+\end{derivproof}
+
+此外，声学基础中的重要概念还包括：点声源与脉动球源模型、电--力--声类比、动圈式扬声器（moving-coil loudspeaker）与电容式传声器（condenser microphone）、刚性球散射（见第~\ref{ch:localization} 章球阵列建模），以及心理声学中的等响曲线（equal loudness contour）与听觉掩蔽效应（masking）。
+
+% ----------------------------------------------------------------------------
+\section{数字信号处理回顾}
+
+\begin{itemize}
+  \item \textbf{采样定理（Nyquist theorem）}：为无失真恢复最高频率为 $f_h$ 的带限信号，采样率须满足 $f_s \ge 2 f_h$。CD 音频常用采样率 $44.1\,\text{kHz} > 2 \times 20\,\text{kHz}$，既覆盖人耳可听上限并留出抗混叠过渡带，也兼顾早期 NTSC/PAL 视频录像机行频兼容性等历史因素。
+  \item \textbf{LTI 系统与四大变换}：线性时不变（LTI）系统完全由冲激响应刻画。连续傅里叶变换（FT）、离散傅里叶变换（DFT）与 Z 变换分别为
+  \begin{equation}
+    X(j\omega) = \int_{-\infty}^{\infty} x(t) e^{-j\omega t}\dd t, \qquad
+    X(m) = \sum_{n=0}^{N-1} x(n) e^{-j\frac{2\pi}{N}nm}, \qquad
+    X(z) = \sum_{n=-\infty}^{\infty} x(n) z^{-n},
+  \end{equation}
+  其中在单位圆 $z = e^{j\omega}$ 上求值即得离散时间傅里叶变换（DTFT）$X(e^{j\omega})$。
+  \item \textbf{FIR / IIR 滤波器与相位特性}：
+  \begin{equation}
+    H_{\mathrm{FIR}}(z) = \sum_{i=0}^{N-1} b_i z^{-i}, \qquad
+    H_{\mathrm{IIR}}(z) = \frac{\sum_{i=0}^{M} b_i z^{-i}}{1 + \sum_{i=1}^{K} a_i z^{-i}}.
+  \end{equation}
+  线性相位 FIR 滤波器冲激响应满足对称或反对称条件 $h(n) = \pm h(N-1-n)$。若系统同时满足\textbf{因果稳定}与\textbf{最小相位}（零点与极点均位于单位圆内），则其逆系统 $H^{-1}(z)$ 也是因果稳定的，求逆容易。
+\end{itemize}
+
+\subsection{重采样（Resampling）频谱分析}
+
+\paragraph{1. 降采样（抽取，Downsampling）}
+对序列 $x(n)$ 每隔 $M$ 点抽取一点得到 $y(n) = x(Mn)$。为建立 $Y(e^{j\omega})$ 与 $X(e^{j\omega})$ 的关系，引入辅助抽取补零序列 $v(n) = x(n)u(n)$，其中周期冲激串 $u(n)$ 当 $n=kM$ 时为 $1$、否则为 $0$，利用离散傅里叶级数展开为 $u(n) = \frac{1}{M}\sum_{m=0}^{M-1} e^{j\frac{2\pi}{M}mn}$。由此得
+\begin{equation}
+  V(e^{j\omega}) = \frac{1}{M}\sum_{m=0}^{M-1} X\!\left(e^{j\left(\omega - \frac{2\pi m}{M}\right)}\right).
+\end{equation}
+由于 $y(n) = v(Mn)$ 且 $v(n)$ 在非 $M$ 的整数倍处恒为零，有 $Y(e^{j\omega}) = \sum_n v(Mn) e^{-j\omega n} = \sum_l v(l) e^{-j\frac{\omega}{M}l} = V(e^{j\omega/M})$，从而得到降采样频谱公式：
+\begin{equation}
+  Y(e^{j\omega}) = \frac{1}{M} \sum_{m=0}^{M-1} X\!\left(e^{j\frac{\omega - 2\pi m}{M}}\right).
+\end{equation}
+为避免频谱展宽延拓后发生混叠，降采样前需先经过截止频率为 $\pi/M$ 的抗混叠低通滤波器。
+
+\paragraph{2. 升采样（插值，Upsampling）}
+在 $x(n)$ 相邻两点间插入 $L-1$ 个零得到 $x_u(n)$（当 $n=kL$ 时为 $x(n/L)$，否则为 $0$），其 DTFT 为
+\begin{equation}
+  X_u(e^{j\omega}) = X(e^{jL\omega}).
+\end{equation}
+频谱在 $[-\pi, \pi]$ 内压缩并出现 $L-1$ 个镜像分量，因此插值后需经过截止频率为 $\pi/L$、通带增益为 $L$ 的低通滤波器以滤除镜像并恢复幅度。
+
+% ----------------------------------------------------------------------------
+\section{概率论与随机过程回顾}
+
+\subsection{概率分布、数字特征与变量变换}
+
+概率论按公理化体系分为古典概率与基于测度论（$\sigma$-algebra）的现代概率论。描述随机变量 $X$ 统计规律的三个基本函数为：
+\begin{itemize}
+  \item \textbf{累积分布函数（CDF）}：$F_X(x) = P(X \le x)$；
+  \item \textbf{概率质量函数（PMF，离散型）}：$p_X(x) = P(X = x)$，满足 $0 \le p_X(x) \le 1$ 且 $\sum_i p_X(x_i) = 1$；
+  \item \textbf{概率密度函数（PDF，连续型）}：$p_X(x) = \frac{\dd F_X(x)}{\dd x}$，满足 $\int_{-\infty}^{\infty} p_X(x)\dd x = 1$。注意 $p_X(x)\Delta x$ 才对应微元区间内的概率，故 PDF 本身的取值可以大于 $1$。
+\end{itemize}
+
+期望、方差与协方差分别定义为
+\begin{align}
+  \mu_X = \E[X] &= \int x\,p_X(x)\dd x, \\
+  \Var(X) &= \E\bigl[(X-\mu_X)^2\bigr] = \int (x-\mu_X)^2 p_X(x)\dd x, \\
+  \Cov(X,Y) &= \E\bigl[(X-\mu_X)(Y-\mu_Y)\bigr].
+\end{align}
+\begin{remark}
+  在独立同分布（i.i.d.）样本假设下，由大数定律（Law of Large Numbers）有
+  \begin{equation*}
+    \E[X] = \lim_{N\to\infty} \frac{1}{N}\sum_{i=1}^{N} x_i,
+  \end{equation*}
+  这正是 Monte Carlo 采样近似的理论依据。
+\end{remark}
+
+常见概率分布汇总于表~\ref{tab:distributions}。
+
+\begin{table}[htbp]
+  \centering
+  \caption{常见离散与连续概率分布}
+  \label{tab:distributions}
+  \small
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    类别 & 分布名称 & PMF / PDF 表达式 \\
+    \midrule
+    \multirow{3}{*}{离散分布}
+      & Bernoulli 分布 & $p_X(x) = p^x (1-p)^{1-x},\quad x\in\{0,1\}$ \\
+      & 二项分布（Binomial） & $p_X(x) = \binom{n}{x} p^x (1-p)^{n-x},\quad x=0,1,\dots,n$ \\
+      & Poisson 分布 & $p_X(x) = e^{-\lambda}\dfrac{\lambda^x}{x!},\quad x=0,1,2,\dots$ \\
+    \midrule
+    \multirow{3}{*}{连续分布}
+      & 均匀分布 $U(a,b)$ & $p_X(x) = \dfrac{1}{b-a},\quad x\in[a,b]$ \\
+      & 指数分布（Exponential） & $p_X(x) = \lambda e^{-\lambda x},\quad \lambda>0,\,x\ge 0$ \\
+      & 高斯分布 $\NN(\mu,\sigma^2)$ & $p_X(x) = \dfrac{1}{\sqrt{2\pi}\sigma}\exp\!\left(-\dfrac{(x-\mu)^2}{2\sigma^2}\right)$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{随机变量的函数分布}
+设 $Y = g(X)$。若 $g$ 严格单调且反函数为 $X = g^{-1}(Y)$，则由概率守恒可得
+\begin{equation}
+  p_Y(y) = p_X\!\bigl(g^{-1}(y)\bigr)\abs{\frac{\dd g^{-1}(y)}{\dd y}}.
+\end{equation}
+若 $g(x)$ 非单调，需拆分为若干单调区间并对其所有实根分支求和：
+\begin{equation}
+  p_Y(y) = \sum_{i} p_X\!\bigl(g^{-1}(y)_i\bigr)\abs{\frac{\dd g^{-1}(y)_i}{\dd y}}.
+\end{equation}
+推广至可逆矢量变换 $\vect{Y} = \vect{g}(\vect{X})$，导数绝对值替换为反函数 Jacobian 矩阵的行列式绝对值：
+\begin{equation}
+  p_{\vect{Y}}(\vect{y}) = p_{\vect{X}}\!\bigl(\vect{g}^{-1}(\vect{y})\bigr)\abs{\det\!\bigl(\mat{J}_{\vect{g}^{-1}}(\vect{y})\bigr)}.
+\end{equation}
+
+\paragraph{多元高斯分布与贝叶斯准则}
+$N$ 维高斯随机向量 $\vect{X} \sim \NN(\bvec{\mu}_X, \bmat{\Sigma}_X)$ 的协方差矩阵为 $\bmat{\Sigma}_X = \E[(\vect{X}-\bvec{\mu}_X)(\vect{X}-\bvec{\mu}_X)\T]$（音频信号通常零均值，简化为 $\E[\vect{X}\vect{X}\T]$），其联合密度为
+\begin{equation}
+  p_{\vect{X}}(\vect{x}) = \frac{1}{(2\pi)^{N/2}\sqrt{\det(\bmat{\Sigma}_X)}} \exp\!\left(-\frac{1}{2}(\vect{x}-\bvec{\mu}_X)\T \bmat{\Sigma}_X^{-1}(\vect{x}-\bvec{\mu}_X)\right).
+\end{equation}
+若标准高斯向量 $\vect{x} \sim \NN(\vect{0},\mat{I})$ 经线性变换 $\vect{y} = \mat{A}\vect{x}$，则 $\vect{y} \sim \NN(\vect{0},\bmat{\Sigma}_Y)$，其中 $\bmat{\Sigma}_Y = \mat{A}\mat{A}\T$。对实对称矩阵 $\bmat{\Sigma}_Y$ 做特征分解 $\bmat{\Sigma}_Y = \mat{Q}\bmat{\Lambda}\mat{Q}\T$，令 $\vect{z} = \mat{Q}\T\vect{y}$（坐标旋转），则指数二次型解耦为各分量独立的形式：
+\begin{equation}
+  p_{\vect{Y}}(\vect{y}) \propto \exp\!\left(-\frac{1}{2}\vect{y}\T\bmat{\Sigma}_Y^{-1}\vect{y}\right) = \exp\!\left(-\frac{1}{2}\vect{z}\T\bmat{\Lambda}^{-1}\vect{z}\right).
+\end{equation}
+
+联合分布与条件分布满足乘法公式 $p(x,y) = p(x\mid y)p(y) = p(y\mid x)p(x)$。设待估参数为 $\theta$、观测量为 $x$，贝叶斯公式写作
+\begin{equation}
+  \underbrace{p(\theta \mid x)}_{\text{后验 (posterior)}} = \frac{\overbrace{p(x \mid \theta)}^{\text{似然 (likelihood)}} \overbrace{p(\theta)}^{\text{先验 (prior)}}}{\underbrace{p(x)}_{\text{证据 / 边际似然}}},
+  \qquad p(x) = \int p(x\mid\theta)p(\theta)\dd\theta.
+\end{equation}
+\begin{remark}
+  高维情形下分母积分 $p(x)$ 往往不可解析计算（intractable）。围绕后验分布衍生的经典点估计准则包括最大后验估计（MAP，无信息先验时退化为极大似然估计 ML）以及最小均方误差估计（MMSE，即后验均值）。
+\end{remark}
+
+\subsection{随机过程基础}
+
+随机过程 $x(t)$（或离散 $x(n)$）在每一时刻 $t$ 都是服从分布 $p(x;t)$ 的随机变量。其均值函数为 $\mu(t) = \E[x(t)]$，二阶矩为 $\mu(t_1,t_2) = \E[x(t_1)x(t_2)]$（高阶矩在音频算法中较少使用）。
+
+\begin{itemize}
+  \item \textbf{平稳性（Stationarity）}：若均值不随时间变化 $\mu(t) = \mu$（一阶平稳），且二阶矩仅依赖于时间差 $\mu(t_1,t_2) = \mu(t_1+\tau,t_2+\tau)$（二阶平稳），则称过程为\textbf{广义平稳（WSS）}；若任意阶联合分布均具时间平移不变性，则称严平稳。
+  \item \textbf{遍历性（Ergodicity）}：允许用单一样本的时间平均代替集平均（ensemble average），例如 $\E[x(t)] = \lim_{T\to\infty}\frac{1}{2T}\int_{-T}^{T} x(t)\dd t$。
+  \item \textbf{自相关、互相关与功率谱}：广义平稳过程的自相关函数为 $R_x(\tau) = \E[x(t)x(t+\tau)]$（零均值时与自协方差函数相同），其傅里叶变换即为功率谱密度（PSD）$P_x(\omega) = \FF[R_x(\tau)]$（离散为 $P_x(e^{j\omega})$）。白噪声具有平坦功率谱且各时刻互不相关（高斯白噪下 i.i.d.），有色噪声如粉红噪声则频谱不平坦。两过程互相关定义为 $R_{xy}(m) = \E[x(n)y(n-m)]$（亦可取 $n+m$，需前后一致），经 DTFT 得互功率谱 $P_{xy}(e^{j\omega})$。
+  \item \textbf{相干函数与互相关系数}：频域相干系数（magnitude-squared coherence）与时域归一化互相关系数分别为
+  \begin{equation}
+    0 \le \frac{\abs{P_{xy}(e^{j\omega})}^2}{P_x(e^{j\omega})P_y(e^{j\omega})} \le 1, \qquad
+    -1 \le \frac{R_{xy}(m)}{\sqrt{R_x(0)R_y(0)}} \le 1.
+  \end{equation}
+  \item \textbf{协方差 / 自相关矩阵}：对数据向量 $\vect{x}(n) = [x(n), x(n-1), \dots, x(n-N+1)]\T$，零均值时自相关矩阵与协方差矩阵重合：$\mat{R}_x = \E[\vect{x}(n)\vect{x}\T(n)]$。
+\end{itemize}
+
+\paragraph{一阶 Markov 过程与 Wiener 过程}
+Markov 链满足无后效性：$p\bigl(x(n)\mid x(n-1), x(n-2),\dots,x(0)\bigr) = p\bigl(x(n)\mid x(n-1)\bigr)$。用零均值高斯白噪声 $v(n)\sim\NN(0,\sigma_v^2)$ 激励一阶 LTI 递归系统可构造平稳一阶 Markov 过程（AR-1 模型）：
+\begin{equation}
+  x(n) = a x(n-1) + v(n), \qquad \abs{a} < 1.
+\end{equation}
+易得 $\mu_x = 0$。两边平方取期望得 $R_x(0) = a^2 R_x(0) + \sigma_v^2$，故 $R_x(0) = \sigma_x^2 = \frac{\sigma_v^2}{1-a^2}$；再由递推关系 $R_x(m) = a R_x(m-1)$（$m\ge 1$）与对称性可得其自相关函数闭式解：
+\begin{equation}
+  R_x(m) = \frac{\sigma_v^2}{1-a^2}\, a^{\abs{m}}.
+\end{equation}
+特别地，当 $a = 1$ 时（即随机游走 $x(n) = x(n-1) + v(n)$），推广到连续时间即得 Wiener 过程（布朗运动），此时方差随时间线性增长：$\sigma_x^2(t) \propto t$（标准布朗运动下 $\sigma_x^2(t) = t$），不再平稳。
